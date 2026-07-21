@@ -443,8 +443,7 @@ main {
 }
 
 .navbar-logo img {
-  filter: brightness(0) invert(1) !important;
-  opacity: 0.9;
+  opacity: 0.95;
   transition: opacity 0.3s;
 }
 

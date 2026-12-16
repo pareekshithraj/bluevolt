@@ -3,8 +3,16 @@
 import { FormEvent, useEffect, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
-import styles from "../portal.module.css";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, BarChart3, Briefcase, Eye, EyeOff, Loader2, Lock, Mail, Megaphone, ShieldCheck, Sparkles, Users } from "lucide-react";
+import css from "./login.module.css";
+
+const HIGHLIGHTS = [
+  { icon: Briefcase, title: "Sales pipeline", text: "Every school lead, follow-up and deal" },
+  { icon: Users, title: "Team", text: "Attendance, leave, reviews and payroll" },
+  { icon: Megaphone, title: "Social & ads", text: "Post, schedule and track every account" },
+  { icon: BarChart3, title: "Company", text: "Cash, customers and growth on one page" },
+];
 
 export default function LoginClient() {
   const router = useRouter();
@@ -16,11 +24,9 @@ export default function LoginClient() {
   const [, setLoginAttempts] = useState(0);
   const [lockoutUntil, setLockoutUntil] = useState(0);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
-  const [theme, setTheme] = useState<"dark" | "light">("light");
   const isLockedOut = lockoutRemaining > 0;
 
   useEffect(() => {
-    setTheme("light");
     localStorage.setItem("bluevolt-theme", "light");
   }, []);
 
@@ -113,84 +119,115 @@ export default function LoginClient() {
     });
   };
 
+  const remainingSeconds = Math.ceil(lockoutRemaining / 1000);
+
   return (
-    <main className={`${styles.login} ${theme === "light" ? styles.themeLight : styles.themeDark}`}>
-      <div className={styles.loginCard} style={{ maxWidth: "440px", padding: "3rem" }}>
-        <div style={{ textAlign: "center", marginBottom: "2rem" }}>
-          <Image src="/Assets/Logos/BLUEVOLT.png" alt="BLUEVOLT Logo" width={180} height={40} style={{ margin: "0 auto 1.5rem", objectFit: "contain" }} unoptimized />
-          <h1 style={{ fontSize: "1.5rem", fontWeight: "600", color: "var(--text-primary)", marginBottom: "0.5rem" }}>
-            Sign in to BLUEVOLT
-          </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-            Employee workspace and portal access
-          </p>
+    // Same shell as the portal: black canvas, content in rounded panels.
+    <div className={css.page}>
+      <aside className={css.brand}>
+        <div aria-hidden className={css.dots} />
+        <svg aria-hidden className={css.rings} viewBox="0 0 200 200" fill="none">
+          {[30, 50, 70, 90].map((r) => <circle key={r} cx="100" cy="100" r={r} stroke="white" strokeWidth="0.75" />)}
+        </svg>
+        <div aria-hidden className={css.topLine} />
+
+        <div className={css.brandTop}>
+          <Image src="/Assets/Logos/BLUEVOLT-dark.png" alt="BLUEVOLT" width={150} height={64} className={css.brandLogo} unoptimized priority />
+          <Link href="/" className={css.backLink}><ArrowLeft size={16} /> Back to website</Link>
         </div>
 
-        {error && (
-          <div style={{ backgroundColor: "rgba(239, 68, 68, 0.1)", color: "#ef4444", border: "1px solid rgba(239, 68, 68, 0.2)", padding: "1rem", borderRadius: "8px", marginBottom: "1.5rem", fontSize: "0.85rem" }}>
-            {error}
-          </div>
-        )}
+        <div className={css.brandBody}>
+          <p className={css.badge}><Sparkles size={14} className={css.badgeIcon} /> One workspace for the whole company</p>
+          <h2 className={css.headline}>Run BLUEVOLT from one calm dashboard.</h2>
+          <p className={css.lede}>Sales, team, money and marketing for Schools24, TitanQuad and everything we build.</p>
+          <ul className={css.highlights}>
+            {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className={css.highlight}>
+                <span className={css.highlightIcon}><Icon size={16} /></span>
+                <p className={css.highlightTitle}>{title}</p>
+                <p className={css.highlightText}>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-          <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: "500", color: "var(--text-primary)", marginBottom: "0.5rem" }}>Email</label>
-            <div style={{ position: "relative" }}>
-              <div style={{ position: "absolute", left: "1rem", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}>
-                <Mail size={16} />
+        <p className={css.copy}>© {new Date().getFullYear()} BLUEVOLT GROUPS PRIVATE LIMITED</p>
+      </aside>
+
+      <main className={css.panel}>
+        <div aria-hidden className={css.glow} />
+        <svg aria-hidden className={css.corner} viewBox="0 0 220 170" fill="none"><path d="M40 170C40 90 110 40 220 30V170Z" fill="#dbeafe" /></svg>
+
+        <div className={css.mobileHead}>
+          <Image src="/Assets/Logos/BLUEVOLT.png" alt="BLUEVOLT" width={130} height={40} className={css.mobileLogo} unoptimized />
+          <Link href="/" className={css.mobileBack}><ArrowLeft size={14} /> Website</Link>
+        </div>
+
+        <div className={css.center}>
+          <div className={css.formWrap}>
+            <span className={css.shield}><ShieldCheck size={20} /></span>
+            <h1 className={css.title}>Welcome back</h1>
+            <p className={css.subtitle}>Sign in with your BLUEVOLT email to open the workspace.</p>
+
+            {error && <div className={css.error} role="alert">{error}</div>}
+
+            <form onSubmit={submit} className={css.form} noValidate={false}>
+              <div className={css.field}>
+                <label htmlFor="employee-email" className={css.label}>Email address</label>
+                <div className={css.inputWrap}>
+                  <Mail size={18} className={css.inputIcon} />
+                  <input
+                    id="employee-email"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    disabled={isLockedOut}
+                    placeholder="name@bluevolt.group"
+                    className={css.input}
+                  />
+                </div>
               </div>
-              <input 
-                type="email" 
-                value={email} 
-                onChange={(event) => setEmail(event.target.value)} 
-                required 
-                disabled={isLockedOut} 
-                placeholder="name@bluevolt.group" 
-                style={{ width: "100%", padding: "0.75rem 1rem 0.75rem 2.5rem", background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: "6px", color: "var(--text-primary)", fontSize: "0.95rem" }}
-              />
-            </div>
-          </div>
-          
-          <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: "500", color: "var(--text-primary)", marginBottom: "0.5rem" }}>Password</label>
-            <div style={{ position: "relative" }}>
-              <div style={{ position: "absolute", left: "1rem", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}>
-                <Lock size={16} />
+
+              <div className={css.field}>
+                <label htmlFor="employee-password" className={css.label}>Password</label>
+                <div className={css.inputWrap}>
+                  <Lock size={18} className={css.inputIcon} />
+                  <input
+                    id="employee-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    disabled={isLockedOut}
+                    placeholder="Enter your password"
+                    className={`${css.input} ${css.inputWithToggle}`}
+                  />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} className={css.toggle}>
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
-              <input 
-                type={showPassword ? "text" : "password"} 
-                value={password} 
-                onChange={(event) => setPassword(event.target.value)} 
-                required 
-                disabled={isLockedOut} 
-                placeholder="Password" 
-                style={{ width: "100%", padding: "0.75rem 2.5rem", background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: "6px", color: "var(--text-primary)", fontSize: "0.95rem" }}
-              />
-              <button 
-                type="button" 
-                onClick={() => setShowPassword(!showPassword)} 
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                style={{ position: "absolute", right: "1rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+
+              <button type="submit" disabled={pending || isLockedOut} className={css.submit}>
+                {pending ? (
+                  <><Loader2 size={20} className={css.spin} /> Signing in…</>
+                ) : isLockedOut ? (
+                  <>Try again in {remainingSeconds}s</>
+                ) : (
+                  <>Sign in <ArrowRight size={20} className={css.arrow} /></>
+                )}
               </button>
-            </div>
+            </form>
+
+            <p className={css.note}>New team members sign in with the default password, then change it from Profile.</p>
+            <p className={css.mobileCopy}>© {new Date().getFullYear()} BLUEVOLT GROUPS PRIVATE LIMITED</p>
           </div>
-
-          <button 
-            type="submit" 
-            disabled={pending || isLockedOut}
-            style={{ width: "100%", padding: "0.85rem", marginTop: "0.5rem", background: "#2563eb", color: "#ffffff", border: "none", borderRadius: "6px", fontWeight: "500", fontSize: "0.95rem", cursor: (pending || isLockedOut) ? "wait" : "pointer", opacity: (pending || isLockedOut) ? 0.7 : 1 }}
-          >
-            {pending ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <div style={{ marginTop: "2rem", paddingTop: "1.5rem", borderTop: "1px solid var(--border-color)", display: "flex", alignItems: "flex-start", gap: "0.75rem", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-          <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: "0.1rem" }} />
-          <span>New users sign in with the default password and reset it from Profile.</span>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   setEmployeeSession,
 } from "@/lib/employee/session";
 import { friendlyEmployeeError } from "@/lib/employee/errors";
+import { isAdsOwner } from "@/lib/ads/access";
 import {
   DEFAULT_ROLE_FEATURE_ACCESS,
   EMPLOYEE_PORTAL_FEATURES,
@@ -1045,6 +1046,7 @@ async function getLocalEmployeePortalData(_sortResources = "newest", activeTab =
       session,
       mustChangePassword: false,
       capabilities: capabilitiesForRole(session.role, roleDefinitions),
+      adsAccess: isAdsOwner(session.email),
       users: [{
         id: Number(session.userId),
         name: session.name,
@@ -1134,6 +1136,7 @@ async function getLocalEmployeePortalData(_sortResources = "newest", activeTab =
     session: normalizedSession,
     mustChangePassword: verifyPassword(defaultEmployeePassword, activeUser.password),
     capabilities,
+    adsAccess: isAdsOwner(normalizedSession.email),
     users,
     crmRecords: [],
     crmSheets: [],
@@ -1361,6 +1364,7 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
     session,
     mustChangePassword: verifyPassword(defaultEmployeePassword, user.password),
     capabilities,
+    adsAccess: isAdsOwner(session.email),
     users: enrichedUsers.map((userRecord) => {
       const { password, ...employee } = userRecord;
       void password;

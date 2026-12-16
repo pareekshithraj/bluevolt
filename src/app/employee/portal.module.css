@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Geist+Sans:wght@300;400;500;600;700;800&family=Geist+Mono:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&family=Geist+Sans:wght@300;400;500;600;700;800&family=Geist+Mono:wght@300;400;500;600;700&display=swap');
 
 /* --- Theme Variables --- */
 .themeDark {
@@ -704,6 +704,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border-color);
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
   background: var(--bg-sidebar);
   backdrop-filter: blur(32px);
   -webkit-backdrop-filter: blur(32px);
@@ -716,6 +717,27 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   transition: padding 0.3s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.dangerButton {
+  border: 1px solid #fca5a5;
+  background: transparent;
+  color: #ef4444;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dangerButton:hover {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
 }
 
 .sidebar::-webkit-scrollbar {
@@ -1070,7 +1092,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--text-primary);
+  background: #94a3b8;
   transition: transform 0.15s ease;
 }
 
@@ -3709,6 +3731,10 @@
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
 }
 
 .vercelProjectMeta span {
@@ -3813,4 +3839,210 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* ==========================================================================
+   SCHOOLS24 FRAMED SHELL (2026-12-16)
+   The whole portal now uses the Schools24 admin look: a pure black canvas,
+   the sidebar sitting directly on it, and every page inside one rounded
+   panel. Plus Jakarta Sans, brand blue #2563eb, 15px cards, 10px controls.
+   Everything is an override placed last in this file; delete this block to
+   return to the previous look.
+   ========================================================================== */
+
+.themeLight {
+  --s24-panel: #ffffff;
+  --bg-shell: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f4f4f6;
+  --bg-input: #ffffff;
+  --border-color: #e4e7ec;
+  --border-color-hover: #cfd4dc;
+  --text-primary: #0a0a0b;
+  --text-muted: #5b6170;
+  --text-brand: #2563eb;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --dashboard-hero-bg: #f4f4f6;
+  --nav-active-bg: #f4f4f6;
+  --table-header-bg: #f8f9fb;
+  --table-row-hover: #f8f9fb;
+  --pill-bg: #f4f4f6;
+  --pill-border: #e4e7ec;
+  --pill-muted-bg: #f1f2f5;
+  --pill-muted-border: #e4e7ec;
+  --button-ghost-hover: #f4f4f6;
+}
+
+.themeDark {
+  --s24-panel: #151719;
+  --bg-shell: #151719;
+  --bg-card: #1f2124;
+  --bg-card-hover: #26292d;
+  --bg-input: #1a1c1f;
+  --bg-input-focus: #1a1c1f;
+  --border-color: #2c2f34;
+  --border-color-hover: #3a3e44;
+  --text-primary: #ecedef;
+  --text-muted: #9aa0a8;
+  --text-brand: #60a5fa;
+  --card-shadow: none;
+  --dashboard-hero-bg: #1f2124;
+  --table-bg: #1f2124;
+  --table-header-bg: #1a1c1f;
+  --table-row-hover: #26292d;
+  --pill-bg: #26292d;
+  --pill-border: #2c2f34;
+  --pill-muted-bg: #26292d;
+  --pill-muted-border: #2c2f34;
+  --button-ghost-hover: #26292d;
+}
+
+/* Canvas + type */
+.shell {
+  background: #000000;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+/* Sidebar sits on the black canvas, with its own dark palette */
+.sidebar {
+  --text-primary: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.58);
+  --bg-card-hover: rgba(255, 255, 255, 0.07);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --button-ghost-hover: rgba(255, 255, 255, 0.07);
+  background: #000000;
+  border-right: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 20px 12px 16px;
+  color: #ffffff;
+}
+
+.nav {
+  gap: 2px;
+  margin: 8px 0 16px;
+}
+
+.navButton {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.58);
+  gap: 12px;
+}
+
+.navButton:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.navButtonActive,
+.navButtonActive:hover {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.navButtonIcon { color: rgba(255, 255, 255, 0.5); }
+.navButtonActive .navButtonIcon,
+.navButton:hover .navButtonIcon { color: #ffffff; }
+
+/* Every page lives in one rounded panel with equal margins */
+.main {
+  background: var(--s24-panel);
+  margin: 12px 12px 12px 0;
+  height: calc(100dvh - 24px);
+  border-radius: 24px;
+  padding: 0 32px 32px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.topbar {
+  background: var(--s24-panel);
+  margin: 0 -32px 28px;
+  padding: 0 32px;
+  height: 64px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* Cards, controls and buttons */
+.card {
+  border-radius: 15px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.input,
+.textarea,
+.select {
+  border-radius: 10px;
+}
+
+.button {
+  border: 0;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.button:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.ghostButton {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.dangerButton { border-radius: 10px; }
+
+.modalPanel { border-radius: 20px; }
+
+/* Collapsed sidebar keeps the same frame */
+@media (min-width: 961px) {
+  .shellCollapsed {
+    grid-template-columns: 84px minmax(0, 1fr) !important;
+  }
+}
+
+/* Tablet & phone: the panel keeps its rounded frame, the sidebar becomes a
+   black drawer. */
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; }
+  .main {
+    margin: 8px;
+    height: calc(100dvh - 16px);
+    border-radius: 16px;
+    padding: 0 16px 24px;
+  }
+  .topbar {
+    margin: 0 -16px 20px;
+    padding: 0 16px 0 72px;
+    height: auto;
+    min-height: 64px;
+  }
+  .sidebar {
+    background: #000000;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .mobileMenuButton {
+    top: 18px;
+    left: 18px;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .main { padding: 0 12px 20px; }
+  .topbar { margin: 0 -12px 16px; padding: 0 12px 0 68px; }
 }

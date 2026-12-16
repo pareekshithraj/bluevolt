@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CalendarDays, ChevronRight, ClipboardList, Code2, FileText, Handshake, LogOut, Menu, MessageCircle, Moon, PenLine, RefreshCw, RotateCw, Star, Sun, Target, UserCheck, Users, Video, WalletCards, X } from "lucide-react";
+import { Bell, Building2, CalendarDays, Megaphone, Share2, ChevronRight, ClipboardList, Code2, FileText, Handshake, LogOut, Menu, MessageCircle, Moon, PenLine, RefreshCw, RotateCw, Star, Sun, Target, UserCheck, Users, Video, WalletCards, X } from "lucide-react";
 import {
   approveCrmSheet,
   approveEmployeeDocument,
@@ -35,6 +35,9 @@ import CrmTab from "@/components/portal/CrmTab";
 import ApplicantsTab from "@/components/portal/ApplicantsTab";
 import EmployeesTab from "@/components/portal/EmployeesTab";
 import PrivilegesTab from "@/components/portal/PrivilegesTab";
+import AdsTab from "@/components/portal/AdsTab";
+import CompanyTab from "@/components/portal/CompanyTab";
+import SocialTab from "@/components/portal/SocialTab";
 import Modal from "@/components/portal/Modal";
 
 type PortalData = Awaited<ReturnType<typeof getEmployeePortalData>>;
@@ -58,10 +61,13 @@ type EmployeeListItem = PortalData["users"][number] & {
 
 const tabs = [
   { id: "dashboard", label: "Dashboard", icon: Users },
+  { id: "company", label: "Company", icon: Building2 },
   { id: "today", label: "Today", icon: Target },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "approvals", label: "Approvals", icon: ClipboardList },
   { id: "crm", label: "CRM", icon: Handshake },
+  { id: "ads", label: "Sales", icon: Megaphone },
+  { id: "social", label: "Social", icon: Share2 },
   { id: "applicants", label: "Applicants", icon: Users },
   { id: "ops", label: "Work Ops", icon: ClipboardList },
   { id: "expenses", label: "Expenses", icon: WalletCards },
@@ -209,6 +215,37 @@ function formatPortalTimeAgo(value: DateValue) {
 
 function formatPortalNumber(value: number) {
   return portalNumberFormatter.format(value);
+}
+
+function formatAuditAction(action: string) {
+  const labels: Record<string, string> = {
+    "attendance.clock_in": "Clocked In",
+    "attendance.clock_out": "Clocked Out",
+    "employee.create": "Employee Created",
+    "employee.update": "Employee Updated",
+    "employee.delete": "Employee Deleted",
+    "employee.login": "Logged In",
+    "employee.logout": "Logged Out",
+    "leave.create": "Leave Requested",
+    "leave.approve": "Leave Approved",
+    "leave.reject": "Leave Rejected",
+    "expense.create": "Expense Submitted",
+    "expense.approve": "Expense Approved",
+    "expense.reject": "Expense Rejected",
+    "document.create": "Document Created",
+    "document.approve": "Document Approved",
+    "document.reject": "Document Rejected",
+    "crm.import": "CRM Sheet Imported",
+    "crm.approve": "CRM Sheet Approved",
+    "role.update": "Role Updated",
+    "role.create": "Role Created",
+    "role.delete": "Role Deleted",
+    "payroll.create": "Payroll Record Added",
+    "payroll.update": "Payroll Updated",
+    "task.create": "Task Created",
+    "task.update": "Task Updated",
+  };
+  return labels[action] || action.split(".").map((p) => p.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())).join(" \u2192 ");
 }
 
 function formatWorkHours(value: number) {
@@ -453,6 +490,9 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
     if (item.id === "notifications") return true;
     if (item.id === "approvals") return data.capabilities.canUseSuperiorDashboard || data.capabilities.canManage;
     if (item.id === "crm") return data.capabilities.canRequestCrmSource || data.capabilities.canUseCrm;
+    if (item.id === "ads") return Boolean(data.adsAccess);
+    if (item.id === "company") return Boolean(data.adsAccess);
+    if (item.id === "social") return Boolean(data.adsAccess);
     if (item.id === "applicants") return data.capabilities.canManageApplicants;
     if (item.id === "ops") return data.capabilities.canManageOps;
     if (item.id === "expenses") return data.capabilities.canManageExpenses;
@@ -468,7 +508,7 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
     if (item.id === "access") return data.capabilities.canManageAccess;
     if (item.id === "admin") return data.capabilities.canViewEmployees || data.capabilities.canManage;
     return true;
-  }), [data.capabilities]);
+  }), [data.capabilities, data.adsAccess]);
 
   const filteredVisibleTabs = useMemo(() => {
     if (!sidebarSearchQuery) return visibleTabs;
@@ -499,6 +539,17 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
       }
     });
   };
+
+  // Deep link: /employee/portal?tab=social (used by the social Connect buttons).
+  const deepLinkHandled = useRef(false);
+  useEffect(() => {
+    if (deepLinkHandled.current) return;
+    deepLinkHandled.current = true;
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    const match = wanted ? visibleTabs.find((item) => item.id === wanted) : undefined;
+    if (match && match.id !== tab) openPortalTab(match.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSetActiveCrmSheetId = (id: number | null) => {
     if (id === null && activeCrmSheetId !== null) {
@@ -1513,21 +1564,21 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
               </div>
             </div>
 
-            <div className={styles.vercelStatGrid} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
+            <div className={styles.vercelStatGrid} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 24 }}>
               {[
-                ["Check-in", isWorking ? "Working" : "Off", currentEmployee ? `${currentEmployee.workStartTime} to ${currentEmployee.workEndTime}` : "Work window not set"],
+                ["Check-in", isWorking ? "Working" : "Off", currentEmployee ? `${currentEmployee.workStartTime} – ${currentEmployee.workEndTime}` : "Work window not set"],
                 ["Tasks due today", todaysTasks.length, `${dueSoonTasks.length} due soon, ${blockedTasks.length} blocked`],
-                ["Meetings today", todaysMeetings.length, "Visible sessions assigned to you"],
+                ["Meetings today", todaysMeetings.length, "Sessions assigned to you"],
                 ["CRM callbacks", todaysCrmCallbacks.length, "Rows waiting for follow-up"],
-                ["Pending approvals", pendingApprovalCount, "Documents, CRM, applicants, leave, expenses"],
-                ["Attendance issues", attendanceIssues.length, "Late, absent, or half-day records"],
+                ["Pending approvals", pendingApprovalCount, "Docs, CRM, leave & expenses"],
+                ["Attendance issues", attendanceIssues.length, "Late, absent or half-day"],
               ].map(([label, value, hint]) => (
-                <div className={styles.vercelCard} key={String(label)}>
+                <div className={styles.vercelCard} key={String(label)} style={{ display: "flex", flexDirection: "column" }}>
                   <div className={styles.vercelCardHeader}>
                     <h3 style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-muted)", margin: 0 }}>{label}</h3>
                   </div>
-                  <div className={styles.metricValue} style={{ fontSize: "1.8rem", fontWeight: 700, margin: "8px 0" }}>{value}</div>
-                  <p className={styles.muted} style={{ fontSize: "0.78rem", margin: 0 }}>{hint}</p>
+                  <div className={styles.metricValue} style={{ fontSize: "1.8rem", fontWeight: 700, margin: "8px 0", flex: 1 }}>{value}</div>
+                  <p className={styles.muted} style={{ fontSize: "0.78rem", margin: 0, lineHeight: 1.4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{hint}</p>
                 </div>
               ))}
             </div>
@@ -1799,7 +1850,7 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
                       recentAuditEvents.map((event) => (
                         <div key={event.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: 10, borderBottom: "1px solid var(--border-color)", fontSize: "0.82rem" }}>
                           <div>
-                            <strong style={{ display: "block", color: "var(--text-primary)" }}>{event.action}</strong>
+                            <strong style={{ display: "block", color: "var(--text-primary)" }}>{formatAuditAction(event.action)}</strong>
                             <span style={{ color: "var(--text-muted)" }}>{event.actorName || "System"}</span>
                           </div>
                           <span style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>
@@ -1877,6 +1928,12 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
             </div>
           </div>
         )}
+
+        {tab === "company" && data.adsAccess && (
+          <CompanyTab onOpenTab={(next) => { const match = visibleTabs.find((item) => item.id === next); if (match) openPortalTab(match.id); }} />
+        )}
+        {tab === "ads" && data.adsAccess && <AdsTab />}
+        {tab === "social" && data.adsAccess && <SocialTab />}
 
         {tab === "crm" && (
           <CrmTab
@@ -2082,7 +2139,7 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
                       {entry.notes && <p style={{ fontSize: '0.8rem', padding: '6px', background: 'var(--bg-shell)', borderRadius: '4px', margin: 0 }}>{entry.notes}</p>}
                       {data.capabilities.canUseSuperiorDashboard && data.capabilities.canManageOps && (
                         <div className={styles.toolbar}>
-                          <button className={styles.ghostButton} type="button" onClick={() => runAction(() => deleteEmployeeEntity({ entityType: "attendance", id: entry.id.toString() }))}>Delete</button>
+                          <button className={styles.dangerButton} type="button" onClick={() => runAction(() => deleteEmployeeEntity({ entityType: "attendance", id: entry.id.toString() }))}>Delete</button>
                         </div>
                       )}
                     </div>
@@ -2172,9 +2229,9 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20, marginBottom: 24 }}>
-              <div className={styles.vercelCard} style={{ padding: 24, borderTop: "3px solid var(--text-brand)" }}>
+              <div className={styles.vercelCard} style={{ padding: 24 }}>
                 <h2 className={styles.cardTitle}>Total Value</h2>
-                <span className={styles.metricValue}>Rs. {formatPortalNumber(data.expenses.reduce((sum, claim) => sum + Number(claim.amount || 0), 0))}</span>
+                <span className={styles.metricValue}>₹{formatPortalNumber(data.expenses.reduce((sum, claim) => sum + Number(claim.amount || 0), 0))}</span>
                 <p className={styles.muted} style={{ fontSize: "0.85rem" }}>Visible claims.</p>
               </div>
               <div className={styles.vercelCard} style={{ padding: 24 }}>
@@ -2220,7 +2277,7 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
                           ))
                         )}
                         {canManageExpenseClaims && (
-                          <button className={styles.ghostButton} type="button" onClick={() => runAction(() => deleteEmployeeEntity({ entityType: "expense", id: claim.id.toString() }))}>Delete</button>
+                          <button className={styles.dangerButton} type="button" onClick={() => runAction(() => deleteEmployeeEntity({ entityType: "expense", id: claim.id.toString() }))}>Delete</button>
                         )}
                         {(canManageExpenseClaims || claim.status === "Pending") && (
                           <button 
@@ -2251,21 +2308,21 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20, marginBottom: 24 }}>
-              <div className={styles.vercelCard} style={{ padding: 24, borderTop: "3px solid var(--text-brand)" }}>
+              <div className={styles.vercelCard} style={{ padding: 24 }}>
                 <span className={styles.muted} style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Total Payroll</span>
-                <div style={{ fontSize: "2rem", fontWeight: 700, marginTop: 12, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>Rs. {formatPortalNumber(payrollTotal)}</div>
+                <div className={styles.metricValue} style={{ marginTop: 12 }}>₹{formatPortalNumber(payrollTotal)}</div>
               </div>
-              <div className={styles.vercelCard} style={{ padding: 24, borderTop: "3px solid #f59e0b" }}>
+              <div className={styles.vercelCard} style={{ padding: 24 }}>
                 <span className={styles.muted} style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Ready to Pay</span>
-                <div style={{ fontSize: "2rem", fontWeight: 700, marginTop: 12, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{payrollReady}</div>
+                <div className={styles.metricValue} style={{ marginTop: 12 }}>{payrollReady}</div>
               </div>
-              <div className={styles.vercelCard} style={{ padding: 24, borderTop: "3px solid #10b981" }}>
+              <div className={styles.vercelCard} style={{ padding: 24 }}>
                 <span className={styles.muted} style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Paid</span>
-                <div style={{ fontSize: "2rem", fontWeight: 700, marginTop: 12, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{payrollPaid}</div>
+                <div className={styles.metricValue} style={{ marginTop: 12 }}>{payrollPaid}</div>
               </div>
-              <div className={styles.vercelCard} style={{ padding: 24, borderTop: "3px solid #6366f1" }}>
+              <div className={styles.vercelCard} style={{ padding: 24 }}>
                 <span className={styles.muted} style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Employees</span>
-                <div style={{ fontSize: "2rem", fontWeight: 700, marginTop: 12, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{employees.length}</div>
+                <div className={styles.metricValue} style={{ marginTop: 12 }}>{employees.length}</div>
               </div>
             </div>
 
@@ -2298,7 +2355,7 @@ export default function PortalClient({ initialData }: { initialData: PortalData 
                     </div>
                     <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.9rem" }}>{payroll.payPeriod}</span>
                     <span className={styles.pill} style={{ justifySelf: "flex-start", background: "var(--bg-shell)" }}>{payroll.payType}</span>
-                    <strong style={{ fontSize: "1.05rem", fontFamily: "var(--font-mono)" }}>Rs. {formatPortalNumber(payroll.amount)}</strong>
+                    <strong style={{ fontSize: "1.05rem" }}>₹{formatPortalNumber(payroll.amount)}</strong>
                     <span className={payroll.status === "Paid" ? `${styles.pill} ${styles.pillSuccess}` : payroll.status === "Hold" ? `${styles.pill} ${styles.pillWarn}` : styles.pill}>{payroll.status}</span>
                     {data.capabilities.canManagePayroll && null}
                   </div>

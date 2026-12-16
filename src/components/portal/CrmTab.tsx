@@ -239,7 +239,7 @@ export default function CrmTab({
                 <div>
                   <strong>{sheet.title}</strong>
                   <p className={styles.muted}>{sheet.sourceName || "Source not named"} - requested by {sheet.requestedByName || "Unknown"}</p>
-                  <p className={styles.muted}>Visible to {sheet.audienceRoles === "all" ? "all roles" : sheet.audienceRoles || "selected roles"}{sheet.audienceUsers && sheet.audienceUsers !== "," ? " + selected people" : ""}</p>
+                  <p className={styles.muted}>Visible to {sheet.audienceRoles === "all" ? "all roles" : (sheet.audienceRoles || "selected roles").split(",").map((r: string) => { const def = data.roleDefinitions?.find((d) => d.key === r.trim()); return def ? def.label : r.trim().replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()); }).join(", ")}{sheet.audienceUsers && sheet.audienceUsers !== "," ? " + selected people" : ""}</p>
                 </div>
                 <div className={styles.sheetMetaGrid}>
                   <span className={sheet.status === "Approved" ? `${styles.pill} ${styles.pillSuccess}` : sheet.status === "Rejected" ? `${styles.pill} ${styles.pillWarn}` : styles.pill}>{sheet.status}{sheet.locked ? " / Locked" : ""}</span>

@@ -1,0 +1,170 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Schools24 design tokens (Schools24-frontend/src/app/globals.css), applied
+   only while the portal is on screen. `html:has(.portal-root)` also covers
+   dialogs and menus that Radix renders into <body>. */
+html:has(.portal-root) {
+  /* The site theme sets a dark color-scheme on <html>; native controls follow the portal theme instead. */
+  color-scheme: light !important;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --background: 240 5% 96%;
+  --foreground: 240 10% 4%;
+  --card: 0 0% 100%;
+  --card-foreground: 220 9% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 220 9% 13%;
+  --secondary: 220 14% 93%;
+  --secondary-foreground: 220 9% 13%;
+  --muted: 220 14% 93%;
+  --muted-foreground: 220 6% 38%;
+  --accent: 220 14% 91%;
+  --accent-foreground: 220 9% 13%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 222 16% 90%;
+  --input: 220 13% 85%;
+  --ring: 221 83% 53%;
+  --success: 142 76% 36%;
+  --success-foreground: 355.7 100% 97.3%;
+  --warning: 47 96% 53%;
+  --warning-foreground: 26 83.3% 14.1%;
+  --info: 199 89% 48%;
+  --info-foreground: 0 0% 100%;
+  --radius: 15px;
+  font-size: 16px;
+}
+
+@media (min-width: 768px) {
+  /* Schools24's compact dashboard scale */
+  html:has(.portal-root) {
+    font-size: clamp(14px, calc(3.2px + 0.75vw), 32px);
+  }
+}
+
+html:has(.portal-root.portal-dark) {
+  color-scheme: dark !important;
+  --primary: 217 91% 65%;
+  --primary-foreground: 222 47% 11%;
+  --background: 220 7% 9%;
+  --foreground: 220 9% 93%;
+  --card: 220 7% 13%;
+  --card-foreground: 220 9% 93%;
+  --popover: 220 7% 11%;
+  --popover-foreground: 220 9% 93%;
+  --secondary: 220 7% 18%;
+  --secondary-foreground: 220 9% 93%;
+  --muted: 220 7% 18%;
+  --muted-foreground: 220 5% 56%;
+  --accent: 220 7% 20%;
+  --accent-foreground: 220 9% 93%;
+  --destructive: 0 62.8% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 7% 23%;
+  --input: 220 7% 18%;
+  --ring: 220 8% 56%;
+  --success: 142 71% 48%;
+  --success-foreground: 144.9 80.4% 10%;
+  --info: 199 89% 52%;
+}
+
+@layer base {
+  html:has(.portal-root) * {
+    @apply border-border;
+  }
+
+  html:has(.portal-root) body {
+    @apply bg-black text-foreground;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer utilities {
+  /* No visible scrollbars anywhere in the portal; areas still scroll. */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.portal-root *,
+html:has(.portal-root) [data-radix-popper-content-wrapper] *,
+html:has(.portal-root) [role="dialog"] * {
+  scrollbar-width: none;
+}
+
+.portal-root *::-webkit-scrollbar,
+html:has(.portal-root) [role="dialog"]::-webkit-scrollbar,
+html:has(.portal-root) [role="dialog"] *::-webkit-scrollbar {
+  display: none;
+}
+
+/* Variables used by the Company, Ads, Social and Pipeline modules, mapped to
+   the Schools24 tokens so those pages follow the theme. */
+html:has(.portal-root) {
+  --text-primary: hsl(var(--foreground));
+  --text-muted: hsl(var(--muted-foreground));
+  --border-color: hsl(var(--border));
+  --border-color-hover: hsl(var(--input));
+  --bg-card: hsl(var(--card));
+  --bg-card-hover: hsl(var(--muted));
+  --bg-input: hsl(var(--background));
+  --table-row-hover: hsl(var(--muted) / 0.7);
+  --s24-soft: hsl(var(--muted));
+  --s24-input: hsl(var(--background));
+  --error-text: #b91c1c;
+  --error-bg: #fef2f2;
+  --pill-success-text: #047857;
+  --pill-success-bg: #ecfdf5;
+  --pill-success-border: #a7f3d0;
+  --pill-warn-text: #b45309;
+  --pill-warn-bg: #fffbeb;
+  --pill-warn-border: #fde68a;
+  --pill-muted-text: #52525b;
+  --pill-muted-bg: #f4f4f5;
+  --pill-muted-border: #e4e4e7;
+}
+
+html:has(.portal-root.portal-dark) {
+  --error-text: #fca5a5;
+  --error-bg: rgba(239, 68, 68, 0.12);
+  --pill-success-text: #6ee7b7;
+  --pill-success-bg: rgba(16, 185, 129, 0.12);
+  --pill-success-border: rgba(16, 185, 129, 0.3);
+  --pill-warn-text: #fcd34d;
+  --pill-warn-bg: rgba(245, 158, 11, 0.12);
+  --pill-warn-border: rgba(245, 158, 11, 0.3);
+  --pill-muted-text: #d4d4d8;
+  --pill-muted-bg: rgba(255, 255, 255, 0.05);
+  --pill-muted-border: rgba(255, 255, 255, 0.1);
+}
+
+/* The sidebar always uses the dark palette, as in Schools24 (`dark` class). */
+.portal-force-dark {
+  --background: 220 7% 9%;
+  --foreground: 220 9% 93%;
+  --card: 220 7% 13%;
+  --card-foreground: 220 9% 93%;
+  --popover: 220 7% 11%;
+  --popover-foreground: 220 9% 93%;
+  --muted: 220 7% 18%;
+  --muted-foreground: 220 5% 56%;
+  --accent: 220 7% 20%;
+  --accent-foreground: 220 9% 93%;
+  --border: 220 7% 23%;
+  --input: 220 7% 18%;
+  color: hsl(var(--foreground));
+}
+
+html:has(.portal-root) body {
+  line-height: 1.5;
+}

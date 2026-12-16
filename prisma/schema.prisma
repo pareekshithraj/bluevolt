@@ -549,6 +549,8 @@ model EmployeeMeeting {
   title          String
   startsAt       DateTime
   endsAt         DateTime
+  kind           String   @default("meeting")
+  location       String?
   meetUrl        String?
   audienceRoles  String   @default("all")
   audienceUsers  String   @default("")

@@ -1,16 +1,36 @@
 "use client";
 
+// Social: every account, the composer, the queue and per-post stats, in the
+// Schools24 admin-dashboard layout. The composer lives in the side panel.
+
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, ImagePlus, Link2, RotateCw, Send, Upload, X as XIcon } from "lucide-react";
+import { CalendarClock, CalendarDays, ExternalLink, ImagePlus, Link2, Loader2, RotateCw, Send, Share2, Upload, Users, X as XIcon } from "lucide-react";
+import { toast } from "sonner";
 import { cancelSocialPost, createSocialPost, disconnectSocial, getSocialDashboard, startYoutubeVideoUpload } from "@/app/actions/social";
 import type { AccountCard } from "@/app/actions/social";
 import type { SocialPlatform, SocialPostRecord } from "@/lib/social/store";
-import base from "./AdsTab.module.css";
-import css from "./SocialTab.module.css";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/portal-ui/forms";
+import { ActivityRow, DashedEmpty, DashHeader, DateChip, FeatureCard, Glow, SectionHead, SidePanel } from "@/components/portal-ui/dashboard-parts";
+import { Segmented, StatusBadge, type Tone } from "@/components/portal-ui/scaffold";
 
 type Dashboard = Awaited<ReturnType<typeof getSocialDashboard>>;
 
 const LABEL: Record<SocialPlatform, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", x: "X", youtube: "YouTube" };
+const BRAND: Record<SocialPlatform, { color: string; mark: string }> = {
+  facebook: { color: "#1877f2", mark: "f" },
+  instagram: { color: "#d62976", mark: "IG" },
+  linkedin: { color: "#0a66c2", mark: "in" },
+  x: { color: "#0a0a0a", mark: "X" },
+  youtube: { color: "#e62117", mark: "YT" },
+};
 const OAUTH = new Set<SocialPlatform>(["linkedin", "x", "youtube"]);
 const SETUP: Record<SocialPlatform, string> = {
   facebook: "Set META_ACCESS_TOKEN (Meta system user with page permissions).",
@@ -20,74 +40,99 @@ const SETUP: Record<SocialPlatform, string> = {
   youtube: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from a Google Cloud OAuth client with the YouTube Data API enabled.",
 };
 
-function count(value: number | undefined) {
-  return value === undefined ? "–" : new Intl.NumberFormat("en-IN", { notation: value >= 100000 ? "compact" : "standard" }).format(value);
-}
-function when(iso: string) {
-  return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-}
-function xLength(text: string) {
-  return text.replace(/https?:\/\/\S+/g, "x".repeat(23)).length;
+const count = (value: number | undefined) => (value === undefined ? "–" : new Intl.NumberFormat("en-IN", { notation: value >= 100000 ? "compact" : "standard" }).format(value));
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const xLength = (text: string) => text.replace(/https?:\/\/\S+/g, "x".repeat(23)).length;
+
+function BrandTile({ platform, size = "md" }: { platform: SocialPlatform; size?: "sm" | "md" }) {
+  return (
+    <span
+      className={cn("flex shrink-0 items-center justify-center font-bold text-white", size === "sm" ? "h-5 w-5 rounded-[6px] text-[9px]" : "h-11 w-11 rounded-[10px] text-sm")}
+      style={{ backgroundColor: BRAND[platform].color }}
+      aria-hidden
+    >
+      {BRAND[platform].mark}
+    </span>
+  );
 }
 
-/* ---------------- Account cards ---------------- */
+/* ---------------- Accounts ---------------- */
 
-function AccountCards({ accounts, onChanged }: { accounts: AccountCard[]; onChanged: () => void }) {
-  const [busy, setBusy] = useState<string>("");
-  const [confirming, setConfirming] = useState<string>("");
+function Accounts({ accounts, onChanged, onUploadVideo }: { accounts: AccountCard[]; onChanged: () => void; onUploadVideo: () => void }) {
+  const [busy, setBusy] = useState("");
+  const [confirming, setConfirming] = useState("");
 
   const disconnect = async (platform: SocialPlatform) => {
     setBusy(platform);
     await disconnectSocial(platform);
     setBusy("");
     setConfirming("");
+    toast.success(`${LABEL[platform]} disconnected.`);
     onChanged();
   };
 
   return (
-    <div className={css.accountGrid}>
-      {accounts.map((card) => (
-        <div key={card.platform} className={`${css.account} ${card.connected ? "" : css.accountOff}`}>
-          <div className={css.accountTop}>
-            <span className={`${css.dot} ${css[card.platform]}`} aria-hidden />
-            <strong>{card.label}</strong>
-            {card.connected && !card.error && <CheckCircle2 size={14} className={css.ok} aria-label="Connected" />}
-          </div>
-          {card.connected ? (
-            <>
-              <span className={css.accountName}>{card.account}</span>
-              <span className={css.followers}>{count(card.followers)}</span>
-              <span className={base.cellSub}>{card.platform === "youtube" ? "subscribers" : "followers"}</span>
-            </>
-          ) : (
-            <span className={base.cellSub}>{card.configured ? "Not connected" : "Needs setup"}</span>
-          )}
-          {card.error && <span className={css.cardError}>{card.error}</span>}
-          {OAUTH.has(card.platform) && (
-            <div className={css.accountActions}>
-              {!card.configured ? (
-                <span className={css.hint}>{SETUP[card.platform]}</span>
-              ) : confirming === card.platform ? (
-                <>
-                  <button type="button" className={base.iconButton} disabled={busy === card.platform} onClick={() => disconnect(card.platform)}>Disconnect</button>
-                  <button type="button" className={base.iconButton} onClick={() => setConfirming("")}>Keep</button>
-                </>
-              ) : (
-                <>
-                  <a className={base.iconButton} href={`/api/social/oauth/${card.platform}/start`}>{card.connected ? "Reconnect" : "Connect"}</a>
-                  {card.connected && <button type="button" className={base.iconButton} onClick={() => setConfirming(card.platform)}>Disconnect</button>}
-                </>
-              )}
-            </div>
-          )}
-          {!OAUTH.has(card.platform) && !card.configured && <span className={css.hint}>{SETUP[card.platform]}</span>}
-        </div>
-      ))}
-    </div>
+    <section className="min-w-0">
+      <SectionHead title="Accounts" />
+      <p className="mt-2 text-sm font-medium text-[#71717a]">Followers, connection status and setup for each network</p>
+      <div className="mt-4 space-y-2">
+        {accounts.map((card, i) => {
+          const status = card.connected ? (card.error ? card.error : `${count(card.followers)} ${card.platform === "youtube" ? "subscribers" : "followers"}`) : card.configured ? "Not connected" : SETUP[card.platform];
+          return (
+            <ActivityRow
+              key={card.platform}
+              first={i === 0}
+              tile={<BrandTile platform={card.platform} />}
+              title={
+                <span className="flex items-center gap-2">
+                  {card.label}
+                  {card.connected && card.account && <span className="truncate font-normal text-[#71717a]">· {card.account}</span>}
+                </span>
+              }
+              detail={<span className={cn(card.error && "text-red-600", !card.configured && "whitespace-normal text-xs")}>{status}</span>}
+              aside={
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {card.connected && !card.error && <StatusBadge tone="green">Connected</StatusBadge>}
+                  {!card.connected && <StatusBadge tone={card.configured ? "gray" : "amber"}>{card.configured ? "Off" : "Needs setup"}</StatusBadge>}
+                  {card.platform === "youtube" && card.connected && (
+                    <Button size="sm" variant="outline" onClick={onUploadVideo}>
+                      <Upload /> Upload
+                    </Button>
+                  )}
+                  {OAUTH.has(card.platform) &&
+                    card.configured &&
+                    (confirming === card.platform ? (
+                      <>
+                        <Button size="sm" variant="destructive" disabled={busy === card.platform} onClick={() => disconnect(card.platform)}>
+                          {busy === card.platform && <Loader2 className="animate-spin" />} Disconnect
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirming("")}>
+                          Keep
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant={card.connected ? "ghost" : "default"} asChild>
+                          <a href={`/api/social/oauth/${card.platform}/start`}>{card.connected ? "Reconnect" : "Connect"}</a>
+                        </Button>
+                        {card.connected && (
+                          <Button size="sm" variant="ghost" className="hidden text-red-600 hover:text-red-700 sm:inline-flex" onClick={() => setConfirming(card.platform)}>
+                            Disconnect
+                          </Button>
+                        )}
+                      </>
+                    ))}
+                </div>
+              }
+            />
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
-/* ---------------- Composer ---------------- */
+/* ---------------- Composer (side panel) ---------------- */
 
 function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: () => void }) {
   const postable = accounts.filter((card) => card.platform !== "youtube" && card.connected && !(card.platform === "instagram" && !card.account));
@@ -100,7 +145,6 @@ function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: (
   const [at, setAt] = useState("");
   const [uploading, setUploading] = useState(false);
   const [sending, startSending] = useTransition();
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -108,31 +152,24 @@ function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);
 
-  const toggle = (platform: SocialPlatform) =>
-    setTargets((current) => (current.includes(platform) ? current.filter((p) => p !== platform) : [...current, platform]));
+  const toggle = (platform: SocialPlatform) => setTargets((current) => (current.includes(platform) ? current.filter((p) => p !== platform) : [...current, platform]));
 
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     setUploading(true);
-    setNotice(null);
     const form = new FormData();
     form.set("file", file);
     const response = await fetch("/api/social/media", { method: "POST", body: form });
     const result = await response.json().catch(() => ({ error: "Upload failed." }));
     setUploading(false);
     if (!response.ok) {
-      setNotice({ tone: "error", text: result.error || "Upload failed." });
+      toast.error(result.error || "Upload failed.");
       return;
     }
     setVideoUrl("");
     setMedia({ url: result.url, type: "image", preview: URL.createObjectURL(file) });
-  };
-
-  const useVideoLink = () => {
-    if (!videoUrl.trim()) return;
-    setMedia({ url: videoUrl.trim(), type: "video" });
   };
 
   const textForX = link ? `${body}\n\n${link}` : body;
@@ -142,7 +179,6 @@ function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: (
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setNotice(null);
     startSending(async () => {
       const result = await createSocialPost({
         body,
@@ -153,11 +189,13 @@ function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: (
         scheduledAt: later && at ? new Date(at).toISOString() : undefined,
       });
       if (!result.success) {
-        setNotice({ tone: "error", text: result.error || "Could not post." });
+        toast.error(result.error || "Could not post.");
         return;
       }
       const warnings = "warnings" in result && result.warnings?.length ? ` Some failed: ${result.warnings.join(" · ")}` : "";
-      setNotice({ tone: warnings ? "error" : "ok", text: (result.scheduled ? `Scheduled for ${when(new Date(at).toISOString())}.` : "Posted.") + warnings });
+      const text = (result.scheduled ? `Scheduled for ${when(new Date(at).toISOString())}.` : "Posted.") + warnings;
+      if (warnings) toast.warning(text);
+      else toast.success(text);
       setBody("");
       setLink("");
       setMedia(null);
@@ -168,115 +206,125 @@ function Composer({ accounts, onPosted }: { accounts: AccountCard[]; onPosted: (
     });
   };
 
-  if (postable.length === 0) {
-    return (
-      <div className={base.panel}>
-        <h3 className={base.panelTitle}>Create a post</h3>
-        <p className={base.muted}>Connect at least one account above to start posting.</p>
-      </div>
-    );
-  }
-
   const blocked = sending || uploading || targets.length === 0 || (!body.trim() && !media) || igWithoutMedia || xTooLong || (later && !at);
 
   return (
-    <form className={base.panel} onSubmit={submit}>
-      <div className={base.panelHead}>
-        <div>
-          <h3 className={base.panelTitle}>Create a post</h3>
-          <span className={base.muted}>One post, sent to every account you tick.</span>
-        </div>
-      </div>
+    <SidePanel className="mt-10 self-start xl:sticky xl:top-0 xl:mt-0">
+      <h2 className="text-2xl font-bold tracking-tight text-[#0a0a0a] dark:text-foreground">Create a post</h2>
+      <p className="mt-2 text-sm font-medium text-[#0a0a0a]/80 dark:text-muted-foreground">One post, sent to every account you tick.</p>
 
-      <div className={css.targets}>
-        {postable.map((card) => (
-          <label key={card.platform} className={`${css.target} ${targets.includes(card.platform) ? css.targetOn : ""}`}>
-            <input type="checkbox" checked={targets.includes(card.platform)} onChange={() => toggle(card.platform)} />
-            <span className={`${css.dot} ${css[card.platform]}`} aria-hidden />
-            {card.label}
-            <span className={css.targetAccount}>{card.account}</span>
-          </label>
-        ))}
-      </div>
-
-      <textarea
-        className={css.textarea}
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        placeholder="What do you want to say?"
-        rows={5}
-        maxLength={5000}
-      />
-      <div className={css.meta}>
-        <span>{body.length} characters</span>
-        {targets.includes("x") && <span className={xTooLong ? css.over : ""}>X: {xCount}/280</span>}
-      </div>
-
-      <div className={css.row}>
-        <label className={css.inline}>
-          <Link2 size={14} />
-          <input value={link} onChange={(event) => setLink(event.target.value)} placeholder="Link (optional) — e.g. https://schools24.in" inputMode="url" />
-        </label>
-      </div>
-
-      <div className={css.mediaRow}>
-        {media ? (
-          <div className={css.mediaChip}>
-            {media.preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={media.preview} alt="" />
-            ) : (
-              <span className={base.cellSub}>Video: {media.url}</span>
-            )}
-            <button type="button" className={base.iconButton} onClick={() => setMedia(null)} aria-label="Remove media"><XIcon size={13} /></button>
+      {postable.length === 0 ? (
+        <div className="mt-6 rounded-[12px] bg-white p-4 text-sm text-[#71717a] shadow-sm dark:bg-white/[0.05]">Connect at least one account to start posting.</div>
+      ) : (
+        <form onSubmit={submit} className="mt-5 space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {postable.map((card) => {
+              const on = targets.includes(card.platform);
+              return (
+                <button
+                  key={card.platform}
+                  type="button"
+                  onClick={() => toggle(card.platform)}
+                  aria-pressed={on}
+                  title={card.account}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold shadow-sm transition-colors",
+                    on ? "bg-[#2563eb] text-white" : "bg-white text-[#0a0a0a] hover:text-[#2563eb] dark:bg-white/[0.06] dark:text-foreground",
+                  )}
+                >
+                  <BrandTile platform={card.platform} size="sm" />
+                  {card.label}
+                </button>
+              );
+            })}
           </div>
-        ) : (
-          <>
-            <button type="button" className={base.iconButton} onClick={() => fileRef.current?.click()} disabled={uploading}>
-              <ImagePlus size={14} /> {uploading ? "Uploading…" : "Add photo"}
-            </button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png" hidden onChange={upload} />
-            <span className={base.cellSub}>or</span>
-            <input className={css.videoInput} value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="Public video link (.mp4) for Reels / Facebook" />
-            <button type="button" className={base.iconButton} onClick={useVideoLink} disabled={!videoUrl.trim()}>Use video</button>
-          </>
-        )}
-      </div>
-      {igWithoutMedia && <p className={css.warn}>Instagram needs a photo or video.</p>}
-      {media?.type === "image" && targets.includes("instagram") && media.url.endsWith(".png") && (
-        <p className={css.warn}>Instagram only takes JPG photos. Use a JPG, or untick Instagram.</p>
-      )}
 
-      <div className={css.footer}>
-        <div className={css.when}>
-          <label className={css.radio}><input type="radio" checked={!later} onChange={() => setLater(false)} /> Post now</label>
-          <label className={css.radio}><input type="radio" checked={later} onChange={() => setLater(true)} /> <CalendarClock size={14} /> Schedule</label>
-          {later && <input type="datetime-local" className={css.dateInput} value={at} onChange={(event) => setAt(event.target.value)} />}
-        </div>
-        <button type="submit" className={base.primaryButton} disabled={blocked}>
-          <Send size={14} /> {sending ? "Sending…" : later ? "Schedule" : `Post to ${targets.length || 0}`}
-        </button>
-      </div>
-      {notice && <p className={notice.tone === "ok" ? css.success : base.errorText}>{notice.text}</p>}
-    </form>
+          <div className="rounded-[12px] bg-white shadow-sm dark:bg-white/[0.05]">
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="What do you want to say?"
+              rows={5}
+              maxLength={5000}
+              aria-label="Post text"
+              className="block w-full resize-none rounded-t-[12px] bg-transparent px-3.5 pt-3 text-sm outline-none placeholder:text-[#a1a1aa]"
+            />
+            <div className="flex justify-between px-3.5 pb-2 text-[11px] text-[#71717a]">
+              <span>{body.length} characters</span>
+              {targets.includes("x") && <span className={cn(xTooLong && "font-semibold text-red-600")}>X: {xCount}/280</span>}
+            </div>
+            <label className="flex items-center gap-2 border-t border-black/[0.06] px-3.5 py-2 dark:border-white/10">
+              <Link2 className="h-4 w-4 shrink-0 text-[#71717a]" />
+              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link (optional)" inputMode="url" aria-label="Link" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#a1a1aa]" />
+            </label>
+          </div>
+
+          {media ? (
+            <div className="flex items-center gap-3 rounded-[12px] bg-white p-2 shadow-sm dark:bg-white/[0.05]">
+              {media.preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={media.preview} alt="" className="h-14 w-14 rounded-[8px] object-cover" />
+              ) : (
+                <span className="min-w-0 flex-1 truncate px-1 text-xs text-[#71717a]">Video: {media.url}</span>
+              )}
+              <span className="flex-1" />
+              <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setMedia(null)} aria-label="Remove media">
+                <XIcon />
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Button type="button" variant="outline" className="w-full bg-white dark:bg-white/[0.05]" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />} {uploading ? "Uploading…" : "Add photo"}
+              </Button>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png" hidden onChange={upload} />
+              <div className="flex gap-1.5">
+                <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="or public .mp4 link for Reels" aria-label="Video link" className="h-9 bg-white text-xs dark:bg-white/[0.05]" />
+                <Button type="button" size="sm" variant="outline" className="h-9 bg-white dark:bg-white/[0.05]" disabled={!videoUrl.trim()} onClick={() => setMedia({ url: videoUrl.trim(), type: "video" })}>
+                  Use
+                </Button>
+              </div>
+            </div>
+          )}
+          {igWithoutMedia && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Instagram needs a photo or video.</p>}
+          {media?.type === "image" && targets.includes("instagram") && media.url.endsWith(".png") && (
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Instagram only takes JPG photos. Use a JPG, or untick Instagram.</p>
+          )}
+
+          <Segmented
+            value={later ? "later" : "now"}
+            onChange={(v) => setLater(v === "later")}
+            options={[
+              { value: "now", label: "Post now" },
+              { value: "later", label: "Schedule" },
+            ]}
+            className="w-full bg-white/70 dark:bg-white/[0.05] [&>button]:flex-1"
+          />
+          {later && <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Schedule time" className="bg-white dark:bg-white/[0.05]" />}
+
+          <Button type="submit" disabled={blocked} className="h-11 w-full rounded-full">
+            {sending ? <Loader2 className="animate-spin" /> : later ? <CalendarClock /> : <Send />}
+            {sending ? "Sending…" : later ? "Schedule" : `Post to ${targets.length || 0}`}
+          </Button>
+        </form>
+      )}
+    </SidePanel>
   );
 }
 
 /* ---------------- YouTube upload ---------------- */
 
-function YoutubeUpload({ onDone }: { onDone: () => void }) {
+function YoutubeUpload({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState<"public" | "unlisted" | "private">("public");
   const [at, setAt] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!file) return;
-    setNotice(null);
     const start = await startYoutubeVideoUpload({
       title,
       description,
@@ -286,7 +334,7 @@ function YoutubeUpload({ onDone }: { onDone: () => void }) {
       mimeType: file.type || "video/mp4",
     });
     if (!start.success || !start.uploadUrl) {
-      setNotice({ tone: "error", text: start.error || "Could not start the upload." });
+      toast.error(start.error || "Could not start the upload.");
       return;
     }
     // The file goes straight from this browser to YouTube.
@@ -298,69 +346,82 @@ function YoutubeUpload({ onDone }: { onDone: () => void }) {
     xhr.onload = () => {
       setProgress(null);
       if (xhr.status >= 200 && xhr.status < 300) {
-        setNotice({ tone: "ok", text: at ? `Uploaded. It goes public on ${when(new Date(at).toISOString())}.` : "Uploaded to YouTube. It may take a few minutes to process." });
+        toast.success(at ? `Uploaded. It goes public on ${when(new Date(at).toISOString())}.` : "Uploaded to YouTube. It may take a few minutes to process.");
         setFile(null);
         setTitle("");
         setDescription("");
         setAt("");
+        onOpenChange(false);
         onDone();
-      } else setNotice({ tone: "error", text: `YouTube rejected the upload (${xhr.status}).` });
+      } else toast.error(`YouTube rejected the upload (${xhr.status}).`);
     };
     xhr.onerror = () => {
       setProgress(null);
-      setNotice({ tone: "error", text: "Upload interrupted. Check your connection and try again." });
+      toast.error("Upload interrupted. Check your connection and try again.");
     };
     xhr.send(file);
   };
 
   return (
-    <form className={base.panel} onSubmit={submit}>
-      <div className={base.panelHead}>
-        <div>
-          <h3 className={base.panelTitle}>Upload to YouTube</h3>
-          <span className={base.muted}>The video goes straight from your computer to YouTube.</span>
-        </div>
-      </div>
-      <div className={css.ytGrid}>
-        <label className={base.field}><span>Video file</span><input type="file" accept="video/*" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
-        <label className={base.field}><span>Title</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required /></label>
-        <label className={`${base.field} ${css.span2}`}><span>Description</span><textarea className={css.textarea} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-        <label className={base.field}>
-          <span>Visibility</span>
-          <select value={privacy} onChange={(event) => setPrivacy(event.target.value as typeof privacy)} disabled={Boolean(at)}>
-            <option value="public">Public</option>
-            <option value="unlisted">Unlisted</option>
-            <option value="private">Private</option>
-          </select>
-        </label>
-        <label className={base.field}><span>Publish at (optional)</span><input type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} /></label>
-      </div>
-      {progress !== null && (
-        <div className={css.progress}><div style={{ width: `${progress}%` }} /><span>{progress}%</span></div>
-      )}
-      <div className={css.footer}>
-        <span className={base.cellSub}>{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : "No file chosen"}</span>
-        <button type="submit" className={base.primaryButton} disabled={!file || !title.trim() || progress !== null}>
-          <Upload size={14} /> {progress !== null ? "Uploading…" : at ? "Upload & schedule" : "Upload"}
-        </button>
-      </div>
-      {notice && <p className={notice.tone === "ok" ? css.success : base.errorText}>{notice.text}</p>}
-    </form>
+    <Dialog open={open} onOpenChange={(o) => progress === null && onOpenChange(o)}>
+      <DialogContent className="no-scrollbar max-w-2xl rounded-[18px] p-0 sm:p-0">
+        <form onSubmit={submit}>
+          <DialogHeader className="px-6 pb-2 pt-6 text-left">
+            <DialogTitle className="text-lg font-semibold">Upload to YouTube</DialogTitle>
+            <DialogDescription>The video goes straight from your computer to YouTube.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 px-6 py-4 sm:grid-cols-2">
+            <Field label="Video file" htmlFor="yt-file">
+              <Input id="yt-file" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </Field>
+            <Field label="Title" htmlFor="yt-title">
+              <Input id="yt-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required />
+            </Field>
+            <Field label="Description" htmlFor="yt-desc" wide>
+              <Textarea id="yt-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+            <Field label="Visibility" hint={at ? "Scheduled videos stay private until the publish time." : undefined}>
+              <Select value={privacy} onValueChange={(v) => setPrivacy(v as typeof privacy)} disabled={Boolean(at)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="public">Public</SelectItem>
+                  <SelectItem value="unlisted">Unlisted</SelectItem>
+                  <SelectItem value="private">Private</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Publish at (optional)" htmlFor="yt-at">
+              <Input id="yt-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+            </Field>
+            {progress !== null && (
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Progress value={progress} />
+                <span className="text-xs tabular-nums text-[#71717a]">{progress}% uploaded</span>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="items-center gap-2 border-t bg-muted/40 px-6 py-4 sm:gap-2">
+            <span className="mr-auto truncate text-xs text-[#71717a]">{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : "No file chosen"}</span>
+            <Button type="button" variant="outline" disabled={progress !== null} onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!file || !title.trim() || progress !== null}>
+              {progress !== null ? <Loader2 className="animate-spin" /> : <Upload />} {progress !== null ? "Uploading…" : at ? "Upload & schedule" : "Upload"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 /* ---------------- Queue ---------------- */
 
-const STATUS_TONE: Record<string, string> = {
-  published: base.pillGood,
-  scheduled: base.pillGood,
-  queued: base.pillWarn,
-  processing: base.pillWarn,
-  publishing: base.pillWarn,
-  partial: base.pillWarn,
-  failed: css.pillBad,
-  cancelled: base.pillMuted,
-};
+const STATUS_TONE: Record<string, Tone> = { published: "green", scheduled: "green", queued: "amber", processing: "amber", publishing: "amber", partial: "amber", failed: "red", cancelled: "gray" };
+const TH = "px-4 py-3 font-medium";
+const TD = "px-4 py-3 align-top";
 
 function Queue({ posts, schedulerReady, onChanged }: { posts: SocialPostRecord[]; schedulerReady: boolean; onChanged: () => void }) {
   const [busy, setBusy] = useState<number | null>(null);
@@ -370,64 +431,81 @@ function Queue({ posts, schedulerReady, onChanged }: { posts: SocialPostRecord[]
     setBusy(id);
     await cancelSocialPost(id);
     setBusy(null);
+    toast.success("Post cancelled.");
     onChanged();
   };
 
   return (
-    <div className={base.panel}>
-      <div className={base.panelHead}>
-        <div>
-          <h3 className={base.panelTitle}>Scheduled &amp; sent</h3>
-          <span className={base.muted}>Everything posted from the portal.</span>
-        </div>
-      </div>
+    <section className="mt-8 min-w-0">
+      <SectionHead title="Scheduled & sent" />
+      <p className="mt-1 text-sm font-medium text-[#71717a]">Everything posted from the portal.</p>
       {waiting && !schedulerReady && (
-        <div className={base.alert}>
-          <AlertTriangle size={15} /> The scheduler isn&apos;t set up yet, so Instagram, LinkedIn and X posts only go out when this tab is open after their time. Facebook schedules on its own.
+        <div className="mt-3 rounded-[15px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          The scheduler isn&apos;t set up yet, so Instagram, LinkedIn and X posts only go out when this page is open after their time. Facebook schedules on its own.
         </div>
       )}
-      {posts.length === 0 ? (
-        <p className={base.muted}>Nothing posted from here yet.</p>
-      ) : (
-        <div className={base.tableWrap}>
-          <table className={base.table}>
-            <thead><tr><th>Post</th><th>When</th><th>Status</th><th>Accounts</th><th /></tr></thead>
-            <tbody>
-              {posts.map((post) => (
-                <tr key={post.id}>
-                  <td className={css.postCell}>
-                    <span className={base.cellTitle}>{post.body.slice(0, 90) || "(media only)"}{post.body.length > 90 ? "…" : ""}</span>
-                    {post.mediaType && <span className={base.cellSub}>{post.mediaType === "image" ? "Photo" : "Video"}</span>}
-                  </td>
-                  <td className={base.cellSub}>{when(post.scheduledAt)}</td>
-                  <td><span className={`${base.pill} ${STATUS_TONE[post.status] || base.pillMuted}`}>{post.status}</span></td>
-                  <td>
-                    <div className={css.resultList}>
-                      {post.platforms.map((platform) => {
-                        const result = post.results[platform];
-                        const label = `${LABEL[platform]}: ${result?.status || (post.status === "cancelled" ? "cancelled" : "waiting")}`;
-                        return result?.url ? (
-                          <a key={platform} href={result.url} target="_blank" rel="noreferrer" className={css.resultLink}>{label} <ExternalLink size={11} /></a>
-                        ) : (
-                          <span key={platform} className={result?.status === "failed" ? css.resultBad : base.cellSub} title={result?.error}>
-                            {label}{result?.error ? ` — ${result.error}` : ""}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </td>
-                  <td>
-                    {post.status === "queued" && (
-                      <button type="button" className={base.iconButton} disabled={busy === post.id} onClick={() => cancel(post.id)}>Cancel</button>
-                    )}
-                  </td>
+      <div className="mt-4">
+        {posts.length === 0 ? (
+          <DashedEmpty icon={CalendarDays}>Nothing posted from here yet.</DashedEmpty>
+        ) : (
+          <div className="no-scrollbar overflow-x-auto rounded-[15px] ring-1 ring-black/[0.06] dark:ring-white/10">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="bg-[#fafafa] text-left text-xs text-[#71717a] dark:bg-white/[0.03]">
+                  <th className={TH}>Post</th>
+                  <th className={TH}>When</th>
+                  <th className={TH}>Status</th>
+                  <th className={TH}>Accounts</th>
+                  <th className={TH} />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+              </thead>
+              <tbody className="divide-y divide-black/[0.05] dark:divide-white/10">
+                {posts.map((post) => (
+                  <tr key={post.id}>
+                    <td className={cn(TD, "max-w-[280px]")}>
+                      <span className="block font-semibold text-[#0a0a0a] dark:text-foreground">
+                        {post.body.slice(0, 90) || "(media only)"}
+                        {post.body.length > 90 ? "…" : ""}
+                      </span>
+                      {post.mediaType && <span className="block text-xs text-[#71717a]">{post.mediaType === "image" ? "Photo" : "Video"}</span>}
+                    </td>
+                    <td className={cn(TD, "whitespace-nowrap text-[#71717a]")}>{when(post.scheduledAt)}</td>
+                    <td className={TD}>
+                      <StatusBadge tone={STATUS_TONE[post.status] || "gray"}>{post.status}</StatusBadge>
+                    </td>
+                    <td className={TD}>
+                      <div className="flex flex-col gap-1 text-xs">
+                        {post.platforms.map((platform) => {
+                          const result = post.results[platform];
+                          const label = `${LABEL[platform]}: ${result?.status || (post.status === "cancelled" ? "cancelled" : "waiting")}`;
+                          return result?.url ? (
+                            <a key={platform} href={result.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#2563eb] hover:underline">
+                              {label} <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            <span key={platform} className={result?.status === "failed" ? "text-red-600" : "text-[#71717a]"} title={result?.error}>
+                              {label}
+                              {result?.error ? ` — ${result.error}` : ""}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </td>
+                    <td className={cn(TD, "text-right")}>
+                      {post.status === "queued" && (
+                        <Button size="sm" variant="outline" disabled={busy === post.id} onClick={() => cancel(post.id)}>
+                          Cancel
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -438,79 +516,79 @@ function PostStats({ accounts }: { accounts: AccountCard[] }) {
   const [platform, setPlatform] = useState<SocialPlatform | "">("");
   const current = withPosts.find((card) => card.platform === platform) || withPosts[0];
   if (!current) return null;
-  const hasSaves = current.posts.some((post) => post.saves !== undefined);
-  const hasReach = current.posts.some((post) => post.reach !== undefined);
-  const hasViews = current.posts.some((post) => post.views !== undefined);
+  const hasSaves = current.posts.some((p) => p.saves !== undefined);
+  const hasReach = current.posts.some((p) => p.reach !== undefined);
+  const hasViews = current.posts.some((p) => p.views !== undefined);
+  const numCols = [hasViews && "Views", hasReach && "Reach", current.platform === "facebook" ? "Reactions" : "Likes", "Comments", "Shares", hasSaves && "Saves"].filter(Boolean) as string[];
 
   return (
-    <div className={base.panel}>
-      <div className={base.panelHead}>
+    <section className="mt-8 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className={base.panelTitle}>How each post did</h3>
-          <span className={base.muted}>Latest posts on each account.</span>
+          <h2 className="text-lg font-bold text-[#0a0a0a] dark:text-foreground">How each post did</h2>
+          <p className="mt-1 text-sm font-medium text-[#71717a]">Latest posts on each account.</p>
         </div>
-        <div className={base.stageRow} style={{ marginBottom: 0 }}>
-          {withPosts.map((card) => (
-            <button key={card.platform} type="button" className={`${base.stageChip} ${card.platform === current.platform ? base.stageChipActive : ""}`} onClick={() => setPlatform(card.platform)}>
-              {card.label}<span>{card.posts.length}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented value={current.platform} onChange={setPlatform} options={withPosts.map((c) => ({ value: c.platform, label: `${c.label} · ${c.posts.length}` }))} />
       </div>
-      {current.posts.length === 0 ? (
-        <p className={base.muted}>{current.error || "No posts found."}</p>
-      ) : (
-        <div className={base.tableWrap}>
-          <table className={base.table}>
-            <thead>
-              <tr>
-                <th>Post</th><th>Date</th>
-                {hasViews && <th className={base.num}>Views</th>}
-                {hasReach && <th className={base.num}>Reach</th>}
-                <th className={base.num}>{current.platform === "facebook" ? "Reactions" : "Likes"}</th>
-                <th className={base.num}>Comments</th>
-                <th className={base.num}>Shares</th>
-                {hasSaves && <th className={base.num}>Saves</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {current.posts.map((post) => (
-                <tr key={post.id}>
-                  <td className={css.postCell}>
-                    <a href={post.url} target="_blank" rel="noreferrer" className={css.postLink}>
-                      {post.thumbnail && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={post.thumbnail} alt="" className={css.thumb} />
-                      )}
-                      <span>
-                        <span className={base.cellTitle}>{post.text.slice(0, 80) || "(no caption)"}{post.text.length > 80 ? "…" : ""}</span>
-                        {post.type && <span className={base.cellSub}>{post.type}</span>}
-                      </span>
-                    </a>
-                  </td>
-                  <td className={base.cellSub}>{new Date(post.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</td>
-                  {hasViews && <td className={base.num}>{count(post.views)}</td>}
-                  {hasReach && <td className={base.num}>{count(post.reach)}</td>}
-                  <td className={base.num}>{count(post.likes)}</td>
-                  <td className={base.num}>{count(post.comments)}</td>
-                  <td className={base.num}>{count(post.shares)}</td>
-                  {hasSaves && <td className={base.num}>{count(post.saves)}</td>}
+      <div className="mt-4">
+        {current.posts.length === 0 ? (
+          <DashedEmpty icon={Share2}>{current.error || "No posts found."}</DashedEmpty>
+        ) : (
+          <div className="no-scrollbar overflow-x-auto rounded-[15px] ring-1 ring-black/[0.06] dark:ring-white/10">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="bg-[#fafafa] text-left text-xs text-[#71717a] dark:bg-white/[0.03]">
+                  <th className={TH}>Post</th>
+                  <th className={TH}>Date</th>
+                  {numCols.map((h) => (
+                    <th key={h} className={cn(TH, "text-right")}>
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+              </thead>
+              <tbody className="divide-y divide-black/[0.05] dark:divide-white/10">
+                {current.posts.map((post) => (
+                  <tr key={post.id}>
+                    <td className={cn(TD, "max-w-[320px]")}>
+                      <a href={post.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:text-[#2563eb]">
+                        {post.thumbnail && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={post.thumbnail} alt="" className="h-10 w-10 shrink-0 rounded-[8px] object-cover" />
+                        )}
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">
+                            {post.text.slice(0, 80) || "(no caption)"}
+                            {post.text.length > 80 ? "…" : ""}
+                          </span>
+                          {post.type && <span className="block text-xs text-[#71717a]">{post.type}</span>}
+                        </span>
+                      </a>
+                    </td>
+                    <td className={cn(TD, "whitespace-nowrap text-[#71717a]")}>{new Date(post.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</td>
+                    {hasViews && <td className={cn(TD, "text-right tabular-nums")}>{count(post.views)}</td>}
+                    {hasReach && <td className={cn(TD, "text-right tabular-nums")}>{count(post.reach)}</td>}
+                    <td className={cn(TD, "text-right tabular-nums")}>{count(post.likes)}</td>
+                    <td className={cn(TD, "text-right tabular-nums")}>{count(post.comments)}</td>
+                    <td className={cn(TD, "text-right tabular-nums")}>{count(post.shares)}</td>
+                    {hasSaves && <td className={cn(TD, "text-right tabular-nums")}>{count(post.saves)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
-/* ---------------- Tab ---------------- */
+/* ---------------- Page ---------------- */
 
 export default function SocialTab() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [loading, startLoading] = useTransition();
-  const [banner, setBanner] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [ytOpen, setYtOpen] = useState(false);
 
   const load = useCallback(() => {
     startLoading(async () => setDashboard(await getSocialDashboard()));
@@ -521,8 +599,8 @@ export default function SocialTab() {
     const params = new URLSearchParams(window.location.search);
     const connected = params.get("social_connected");
     const error = params.get("social_error");
-    if (connected) setBanner({ tone: "ok", text: `${LABEL[connected as SocialPlatform] || connected} connected.` });
-    if (error) setBanner({ tone: "error", text: error });
+    if (connected) toast.success(`${LABEL[connected as SocialPlatform] || connected} connected.`);
+    if (error) toast.error(error);
     if (connected || error) {
       params.delete("social_connected");
       params.delete("social_error");
@@ -534,44 +612,56 @@ export default function SocialTab() {
   const accounts = useMemo(() => (dashboard?.ok ? dashboard.accounts : []), [dashboard]);
   const totalFollowers = accounts.reduce((sum, card) => sum + (card.followers || 0), 0);
   const connected = accounts.filter((card) => card.connected).length;
-  const youtube = accounts.find((card) => card.platform === "youtube");
+  const posts = dashboard?.ok ? dashboard.posts : [];
+  const queued = posts.filter((p) => p.status === "queued" || p.status === "scheduled").length;
+  const nextUp = posts.filter((p) => p.status === "queued" || p.status === "scheduled").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
 
   return (
-    <div className={base.root}>
-      <div className={base.header}>
-        <div>
-          <h2 className={base.title}>Social</h2>
-          <p className={base.muted}>
-            Post, schedule and track every account from one place.
-            {dashboard?.ok && ` ${connected} of ${accounts.length} accounts connected · ${count(totalFollowers)} followers in total.`}
-          </p>
-        </div>
-        <div className={base.headerTools}>
-          <button className={base.iconButton} type="button" onClick={load} disabled={loading} aria-label="Refresh">
-            <RotateCw size={15} className={loading ? base.spin : ""} />
-          </button>
-        </div>
-      </div>
+    <div className="relative space-y-4 pb-6">
+      <Glow />
+      <DashHeader
+        title="Social"
+        subtitle="Post, schedule and track every account from one place."
+        actions={
+          <>
+            <DateChip />
+            <Button variant="outline" size="icon" onClick={load} disabled={loading} aria-label="Refresh" className="h-10 w-10 rounded-[10px]">
+              <RotateCw className={cn(loading && "animate-spin")} />
+            </Button>
+          </>
+        }
+      />
 
-      {banner && (
-        <div className={banner.tone === "ok" ? css.bannerOk : base.alert}>
-          {banner.tone === "ok" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />} {banner.text}
-          <button type="button" className={css.bannerClose} onClick={() => setBanner(null)} aria-label="Dismiss"><XIcon size={13} /></button>
+      {!dashboard && (
+        <div className="grid gap-6 pt-2 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="space-y-3">
+            <Skeleton className="h-[112px] rounded-[15px]" />
+            <Skeleton className="h-[112px] rounded-[15px]" />
+          </div>
+          <Skeleton className="h-[280px] rounded-[15px]" />
         </div>
       )}
-
-      {!dashboard && <div className={base.panel}><p className={base.muted}>Loading accounts…</p></div>}
-      {dashboard && !dashboard.ok && <div className={base.panel}><p className={base.errorText}>{dashboard.error}</p></div>}
+      {dashboard && !dashboard.ok && <div className="rounded-[15px] border border-red-200 bg-red-50 p-4 text-sm text-red-700">{dashboard.error}</div>}
 
       {dashboard?.ok && (
-        <>
-          <AccountCards accounts={accounts} onChanged={load} />
+        <div className="gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0">
+            <div className="grid gap-6 pt-2 lg:grid-cols-[240px_minmax(0,1fr)] xl:gap-10">
+              <div className="grid content-start gap-3 sm:grid-cols-3 lg:grid-cols-1">
+                <FeatureCard variant="blue" label="Followers in total" value={count(totalFollowers)} icon={Users} footLeft="Across connected accounts" />
+                <FeatureCard variant="teal" label="Accounts connected" value={`${connected}/${accounts.length}`} icon={Share2} footLeft={connected === accounts.length ? "All set" : `${accounts.length - connected} still off`} />
+                <FeatureCard variant="amber" label="Waiting to post" value={String(queued)} icon={CalendarClock} footLeft={nextUp ? `Next ${when(nextUp.scheduledAt)}` : "Nothing scheduled"} />
+              </div>
+              <Accounts accounts={accounts} onChanged={load} onUploadVideo={() => setYtOpen(true)} />
+            </div>
+            <Queue posts={posts} schedulerReady={dashboard.schedulerReady} onChanged={load} />
+            <PostStats accounts={accounts} />
+          </div>
           <Composer accounts={accounts} onPosted={load} />
-          {youtube?.connected && <YoutubeUpload onDone={load} />}
-          <Queue posts={dashboard.posts} schedulerReady={dashboard.schedulerReady} onChanged={load} />
-          <PostStats accounts={accounts} />
-        </>
+        </div>
       )}
+
+      <YoutubeUpload open={ytOpen} onOpenChange={setYtOpen} onDone={load} />
     </div>
   );
 }

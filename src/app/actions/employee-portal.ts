@@ -491,6 +491,7 @@ async function writeLocalEmployeeStore(store: LocalEmployeeStore) {
 let roleTableEnsured = false;
 let crmSheetAccessEnsured = false;
 let chatTableEnsured = false;
+let eventColumnsEnsured = false;
 let retentionCleanupLastRun = 0;
 
 async function ensureEmployeeRoleDefinitionTable() {
@@ -562,6 +563,14 @@ async function ensureEmployeeChatTable() {
     CREATE INDEX IF NOT EXISTS "EmployeeChatMessage_createdAt_idx" ON "EmployeeChatMessage"("createdAt")
   `;
   chatTableEnsured = true;
+}
+
+/** Calendar events reuse EmployeeMeeting; these two columns were added for them. */
+async function ensureEmployeeEventColumns() {
+  if (eventColumnsEnsured) return;
+  await prisma.$executeRaw`ALTER TABLE "EmployeeMeeting" ADD COLUMN IF NOT EXISTS "location" TEXT`;
+  await prisma.$executeRaw`ALTER TABLE "EmployeeMeeting" ADD COLUMN IF NOT EXISTS "kind" TEXT NOT NULL DEFAULT 'meeting'`;
+  eventColumnsEnsured = true;
 }
 
 async function cleanupEmployeeRetentionData(now = new Date()) {
@@ -882,6 +891,7 @@ function googleCalendarUrl(input: {
   endsAt: Date;
   details?: string | null;
   meetUrl?: string | null;
+  location?: string | null;
   attendee?: string | null;
 }) {
   const format = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -892,7 +902,7 @@ function googleCalendarUrl(input: {
   if (input.details || input.meetUrl) {
     url.searchParams.set("details", [input.details, input.meetUrl].filter(Boolean).join("\n\n"));
   }
-  if (input.meetUrl) url.searchParams.set("location", input.meetUrl);
+  if (input.location || input.meetUrl) url.searchParams.set("location", input.location || input.meetUrl || "");
   if (input.attendee) url.searchParams.set("add", input.attendee);
   return url.toString();
 }
@@ -1203,8 +1213,12 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
     data: { lastSeenAt: now },
   });
 
+  if (canViewMeetings && ["dashboard", "today", "notifications", "meetings", "reports", "approvals"].includes(activeTab)) {
+    await ensureEmployeeEventColumns();
+  }
+
   const [users, crmRecords, crmSheets, applicants, meetings, resources, attendance, leaveRequests, tasks, payrollInputs, reviews, documents, announcements, comments, departments, notifications, expenses, auditEvents] = await Promise.all([
-    (canManage || capabilities.canViewEmployees) && ["dashboard", "today", "notifications", "admin", "ops", "reports", "crm", "approvals"].includes(activeTab)
+    (canManage || capabilities.canViewEmployees) && ["dashboard", "today", "notifications", "admin", "ops", "reports", "crm", "approvals", "payroll", "reviews", "expenses", "documents", "meetings", "resources", "access"].includes(activeTab)
       ? prisma.employeeUser.findMany({ orderBy: { createdAt: "desc" } })
       : prisma.employeeUser.findMany({ where: { id: user.id } }),
     canUseCrm && ["dashboard", "today", "notifications", "crm", "reports"].includes(activeTab)
@@ -1251,12 +1265,12 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
         ? prisma.employeeAttendance.findMany({ orderBy: [{ workDate: "desc" }, { createdAt: "desc" }], take: 500 })
         : prisma.employeeAttendance.findMany({ where: { employeeId: user.id }, orderBy: [{ workDate: "desc" }, { createdAt: "desc" }], take: 120 }))
       : Promise.resolve([]),
-    ["dashboard", "today", "notifications", "ops", "approvals", "profile"].includes(activeTab)
+    ["dashboard", "today", "notifications", "ops", "approvals", "profile", "reports"].includes(activeTab)
       ? (canManage
         ? prisma.employeeLeaveRequest.findMany({ orderBy: [{ updatedAt: "desc" }, { startsAt: "desc" }], take: 80 })
         : prisma.employeeLeaveRequest.findMany({ where: { employeeId: user.id }, orderBy: [{ updatedAt: "desc" }, { startsAt: "desc" }], take: 40 }))
       : Promise.resolve([]),
-    ["dashboard", "today", "notifications", "ops", "approvals"].includes(activeTab)
+    ["dashboard", "today", "notifications", "ops", "approvals", "reports"].includes(activeTab)
       ? prisma.employeeTask.findMany({
           where: session.role === "super_admin" ? {} : {
             OR: [
@@ -1289,15 +1303,20 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
       : Promise.resolve([]),
     capabilities.canManageOps && activeTab === "ops"
       ? prisma.employeeComment.findMany({ orderBy: { createdAt: "desc" }, take: 120 })
-      : Promise.resolve([]),
-    activeTab === "admin" && (canManage || capabilities.canViewEmployees) ? prisma.employeeDepartment.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
-    ["dashboard", "today", "notifications", "admin", "approvals"].includes(activeTab) || (activeTab === "access" && canManageAccess)
+      : activeTab === "today"
+        ? prisma.employeeComment.findMany({ where: { entityType: "task" }, orderBy: { createdAt: "desc" }, take: 200 })
+        : Promise.resolve([]),
+    (activeTab === "admin" && (canManage || capabilities.canViewEmployees)) || (activeTab === "applicants" && capabilities.canManageApplicants) ? prisma.employeeDepartment.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
+    ["shell", "dashboard", "today", "notifications", "admin", "approvals"].includes(activeTab) || (activeTab === "access" && canManageAccess)
       ? prisma.employeeNotification.findMany({
           where: {
             OR: [
               { employeeId: user.id },
-              { targetRoles: "all" },
-              { targetRoles: session.role },
+              { employeeId: null, targetRoles: "all" },
+              { employeeId: null, targetRoles: session.role },
+              { employeeId: null, targetRoles: { startsWith: `${session.role},` } },
+              { employeeId: null, targetRoles: { endsWith: `,${session.role}` } },
+              { employeeId: null, targetRoles: { contains: `,${session.role},` } },
             ],
           },
           orderBy: { createdAt: "desc" },
@@ -1324,6 +1343,7 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
         endsAt: meeting.endsAt,
         details: meeting.notes,
         meetUrl: meeting.meetUrl,
+        location: meeting.location,
         attendee: meeting.applicantEmail,
       }),
     }));
@@ -1388,7 +1408,8 @@ export async function getEmployeePortalData(sortResources = "newest", activeTab 
     reviews,
     documents: documents.filter((document) => visibleToRole(document.visibilityRoles, session.role) || (document.employeeId === user.id && documentIsApproved(document.notes))),
     announcements: announcements.filter((announcement) => visibleToRole(announcement.audienceRoles, session.role)),
-    comments,
+    // On the dashboard, only send comments for tasks this person can see.
+    comments: activeTab === "today" ? comments.filter((comment) => tasks.some((task) => task.id === comment.entityId)) : comments,
     departments,
     roleDefinitions,
     notifications,
@@ -2182,33 +2203,95 @@ export async function changeEmployeePassword(input: {
   }
 }
 
+const IST_EVENT_FORMAT = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+const IST_TIME_FORMAT = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+
+/** Calendar events and meetings (one table). Saving tells everyone it's for. */
 export async function saveMeeting(input: {
   id?: string;
   title: string;
   startsAt: string;
   endsAt: string;
+  kind?: string;
+  location?: string;
   meetUrl?: string;
   audienceRoles: string;
   audienceUsers?: string;
   applicantName?: string;
   applicantEmail?: string;
   notes?: string;
+  /** Post in team chat. Only honoured when the event is for everyone. */
+  postToChat?: boolean;
 }) {
-  const { session } = await requireEmployee();
+  const { session, user } = await requireEmployee();
   const roleDefinitions = await getEmployeeRoleDefinitionsFromDatabase();
   if (!capabilitiesForRole(session.role, roleDefinitions).canScheduleMeetings) {
-    return { success: false, error: "Only super admin/admin can schedule meetings." };
+    return { success: false, error: "You don't have access to schedule events." };
   }
-  const { id, ...rest } = input;
+  const title = input.title?.trim();
+  const startsAt = new Date(input.startsAt);
+  const endsAt = new Date(input.endsAt);
+  if (!title) return { success: false, error: "Give the event a title." };
+  if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) return { success: false, error: "Pick a date and time." };
+  if (endsAt <= startsAt) return { success: false, error: "The end time must be after the start." };
+  const kind = input.kind === "event" ? "event" : "meeting";
+  const meetUrl = kind === "meeting" ? input.meetUrl?.trim() || null : null;
+  if (meetUrl && !/^https?:\/\//i.test(meetUrl)) return { success: false, error: "The meeting link must start with https://" };
+  const audienceUsers = normalizeAudienceUsers(input.audienceUsers);
+  const roles = parseRoles(input.audienceRoles).filter((role) => role !== "none");
+  if (roles.length === 0 && !audienceUsers) return { success: false, error: "Choose who can see this event." };
+  const audienceRoles = roles.includes("all") ? "all" : roles.join(",") || "none";
+
+  await ensureEmployeeEventColumns();
   const data = {
-    ...rest,
-    startsAt: new Date(input.startsAt),
-    endsAt: new Date(input.endsAt),
-    audienceUsers: normalizeAudienceUsers(input.audienceUsers),
+    title,
+    startsAt,
+    endsAt,
+    kind,
+    location: input.location?.trim() || null,
+    meetUrl,
+    audienceRoles,
+    audienceUsers,
+    applicantName: input.applicantName?.trim() || null,
+    applicantEmail: input.applicantEmail?.trim() || null,
+    notes: input.notes?.trim() || null,
     createdBy: Number(session.userId),
   };
-  if (id) await prisma.employeeMeeting.update({ where: { id: Number(id) }, data });
+  if (input.id) await prisma.employeeMeeting.update({ where: { id: Number(input.id) }, data });
   else await prisma.employeeMeeting.create({ data });
+
+  // Tell everyone it's for: one notification per role, one per named person.
+  const label = kind === "meeting" ? "meeting" : "event";
+  const when = `${IST_EVENT_FORMAT.format(startsAt)} – ${IST_TIME_FORMAT.format(endsAt)}`;
+  const where = [data.location, meetUrl ? "online" : ""].filter(Boolean).join(" · ");
+  const notice = {
+    title: `${input.id ? "Updated" : "New"} ${label}: ${title}`,
+    body: [when, where].filter(Boolean).join(" · "),
+    createdBy: user.id,
+  };
+  const userIds = audienceUsers.split(",").filter(Boolean).map(Number).filter((id) => id !== user.id);
+  await Promise.allSettled([
+    ...(audienceRoles === "all" ? ["all"] : roles).map((role) => prisma.employeeNotification.create({ data: { ...notice, targetRoles: role } })),
+    ...userIds.map((employeeId) => prisma.employeeNotification.create({ data: { ...notice, employeeId, targetRoles: "" } })),
+  ]);
+
+  // Team chat is visible to everyone, so only events for everyone go there.
+  if (input.postToChat && audienceRoles === "all") {
+    const lines = [`${input.id ? "Updated" : "New"} ${label}: ${title}`, `When: ${when}`];
+    if (data.location) lines.push(`Where: ${data.location}`);
+    if (meetUrl) lines.push(`Join: ${meetUrl}`);
+    try {
+      await ensureEmployeeChatTable();
+      await prisma.$executeRaw`
+        INSERT INTO "EmployeeChatMessage" ("employeeId", "employeeName", "employeeRole", "body")
+        VALUES (${user.id}, ${session.name}, ${session.role}, ${lines.join("\n")})
+      `;
+    } catch (error) {
+      // The event and notifications are saved; a chat hiccup shouldn't undo that.
+      console.warn("Calendar event saved but the team chat post failed.", error);
+    }
+  }
+
   revalidatePath("/employee/portal");
   return { success: true };
 }
@@ -2241,6 +2324,7 @@ export async function saveResource(input: {
 }
 
 export async function saveAttendance(input: {
+  id?: string;
   employeeId: string;
   workDate: string;
   loginAt?: string;
@@ -2260,22 +2344,31 @@ export async function saveAttendance(input: {
   if (loginAt && logoutAt && logoutAt < loginAt) {
     return { success: false, error: "Logout time cannot precede login time." };
   }
-  await prisma.employeeAttendance.create({
-    data: {
-      employeeId,
-      employeeName: await employeeNameForId(employeeId),
-      workDate: optionalDate(input.workDate) || new Date(),
-      loginAt,
-      logoutAt,
-      totalHours: numberValue(input.totalHours),
-      status: input.status || "Present",
-      notes: input.notes,
-    },
-  });
+  const hoursGiven = numberValue(input.totalHours);
+  const totalHours = hoursGiven > 0
+    ? hoursGiven
+    : loginAt && logoutAt
+      ? Math.round(((logoutAt.getTime() - loginAt.getTime()) / 3600000) * 100) / 100
+      : 0;
+  const attendanceData = {
+    employeeId,
+    employeeName: await employeeNameForId(employeeId),
+    workDate: optionalDate(input.workDate) || new Date(),
+    loginAt,
+    logoutAt,
+    totalHours,
+    status: input.status || "Present",
+    notes: input.notes,
+  };
+  if (input.id) {
+    await prisma.employeeAttendance.update({ where: { id: Number(input.id) }, data: attendanceData });
+  } else {
+    await prisma.employeeAttendance.create({ data: attendanceData });
+  }
   await logEmployeeAudit({
     actorId: Number(session.userId),
     actorName: session.name,
-    action: "attendance.create",
+    action: input.id ? "attendance.update" : "attendance.create",
     entityType: "attendance",
     metadata: { employeeId, status: input.status },
   });
@@ -2598,6 +2691,32 @@ export async function approveEmployeeDocument(input: { id: string }) {
     actorId: Number(session.userId),
     actorName: session.name,
     action: "document.approve",
+    entityType: "document",
+    entityId: input.id,
+    metadata: { title: document.title, employeeId: document.employeeId },
+  });
+  revalidatePath("/employee/portal");
+  return { success: true };
+}
+
+export async function rejectEmployeeDocument(input: { id: string; reason?: string }) {
+  const { session } = await requireEmployee();
+  if (!(await employeeSessionCanAccessFeature(session, "sign_documents"))) {
+    return { success: false, error: "Only Director or Director / Authorized Signatory roles can reject documents." };
+  }
+  const document = await prisma.employeeDocument.findUnique({ where: { id: Number(input.id) } });
+  if (!document) return { success: false, error: "Document not found." };
+  const kept = (document.notes || "")
+    .split(/\r?\n/)
+    .filter((line) => !line.startsWith("Approval status:") && !line.startsWith("Workflow status:"));
+  const notes = [...kept, "Approval status: Rejected", "Workflow status: Rejected", input.reason ? `Rejection reason: ${input.reason}` : ""]
+    .filter(Boolean)
+    .join("\n");
+  await prisma.employeeDocument.update({ where: { id: document.id }, data: { notes } });
+  await logEmployeeAudit({
+    actorId: Number(session.userId),
+    actorName: session.name,
+    action: "document.reject",
     entityType: "document",
     entityId: input.id,
     metadata: { title: document.title, employeeId: document.employeeId },

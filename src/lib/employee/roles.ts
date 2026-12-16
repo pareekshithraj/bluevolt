@@ -23,7 +23,7 @@ export const EMPLOYEE_PORTAL_FEATURES = [
   { id: "reviews", label: "Reviews", description: "Performance review records." },
   { id: "documents", label: "Documents", description: "Employee documents, offer letters, joining letters, and ID files." },
   { id: "announcements", label: "Announcements", description: "Company announcements and notices." },
-  { id: "meetings", label: "Meetings", description: "Google Meet scheduling and meeting list." },
+  { id: "meetings", label: "Calendar", description: "Events and meetings: see them, and (for managers) schedule them." },
   { id: "resources", label: "Resources", description: "Resource library, PDFs, spreadsheets, slides, and links." },
   { id: "chat", label: "Group Chat", description: "Company-wide employee group chat for quick internal updates." },
   { id: "employees", label: "Employees & Roles", description: "Employee registration, role setup, access mapping, departments, and audit logs." },

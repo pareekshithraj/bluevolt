@@ -9,7 +9,7 @@ export default function ServicesPage() {
         <div style={{ minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', display: 'flex', flexDirection: 'column' }}>
 
             {/* Hero Section */}
-            <section style={{ paddingTop: '10rem', paddingBottom: '6rem', paddingLeft: '2rem', paddingRight: '2rem', position: 'relative', overflow: 'hidden' }}>
+            <section style={{ paddingTop: '4.5rem', paddingBottom: '4.5rem', paddingLeft: '2rem', paddingRight: '2rem', position: 'relative', overflow: 'hidden' }}>
                 <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'radial-gradient(circle at top right, rgba(37,99,235,0.05) 0%, transparent 60%)', zIndex: 0 }} />
                 <div style={{ maxWidth: '1000px', margin: '0 auto', textAlign: 'center', position: 'relative', zIndex: 1 }}>
                     <Reveal delay={0.2}>

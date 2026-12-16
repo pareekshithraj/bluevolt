@@ -17,7 +17,7 @@ export default function CareersPage() {
 
     return (
         <div style={{ minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', display: 'flex', flexDirection: 'column' }}>
-            <main style={{ flex: 1, paddingTop: '120px' }}>
+            <main style={{ flex: 1, paddingTop: '2.5rem' }}>
                 <section style={{ padding: '6rem 2rem 4rem', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
 
                     {/* Background Glow */}

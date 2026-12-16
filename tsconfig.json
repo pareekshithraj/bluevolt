@@ -38,6 +38,8 @@
     "**/*.mts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "update-db.ts",
+    "update-role-pg.ts"
   ]
 }

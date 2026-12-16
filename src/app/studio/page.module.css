@@ -1,10 +1,10 @@
 .studioWrapper {
   min-height: 100vh;
-  background-color: #fafafa;
-  color: #111827;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
   position: relative;
   overflow: hidden;
-  padding: 6rem 4rem;
+  padding: 4rem 2.5rem;
   font-family: var(--font-sans);
 }
 
@@ -16,7 +16,7 @@
 }
 
 .header {
-  margin-bottom: 4rem;
+  margin-bottom: 3rem;
 }
 
 .statusIndicator {
@@ -25,7 +25,7 @@
   gap: 0.5rem;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--text-secondary);
   margin-bottom: 1rem;
 }
 
@@ -35,11 +35,11 @@
   line-height: 1.1;
   letter-spacing: -0.02em;
   margin-bottom: 1rem;
-  color: #111827;
+  color: var(--text-primary);
 }
 
 .subtitle {
-  color: #6b7280;
+  color: var(--text-secondary);
   font-size: 1.1rem;
   max-width: 600px;
 }
@@ -67,9 +67,9 @@
 }
 
 .projectCard {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-main);
+  border-radius: 14px;
   padding: 1.8rem;
   display: flex;
   flex-direction: column;
@@ -77,13 +77,13 @@
   min-height: 200px;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .projectCard:hover {
-  border-color: #d1d5db;
+  border-color: var(--accent);
   transform: translateY(-2px);
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
 }
 
 .cardHeader {
@@ -96,7 +96,7 @@
 .clientName {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -106,9 +106,9 @@
   font-weight: 600;
   padding: 0.25rem 0.6rem;
   border-radius: 9999px;
-  border: 1px solid #e5e7eb;
-  color: #6b7280;
-  background: #f9fafb;
+  border: 1px solid var(--border-main);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
 }
 
 .statusActive {
@@ -126,7 +126,7 @@
 .projectName {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-primary);
   margin-bottom: 0.5rem;
 }
 
@@ -134,14 +134,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--border-subtle);
   padding-top: 1rem;
   margin-top: 1rem;
 }
 
 .latency {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .actionText {

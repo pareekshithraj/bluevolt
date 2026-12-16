@@ -84,8 +84,8 @@ export default function ContactPage() {
     >
       <section
         style={{
-          paddingTop: "10rem",
-          paddingBottom: "6rem",
+          paddingTop: "4.5rem",
+          paddingBottom: "4.5rem",
           paddingLeft: "2rem",
           paddingRight: "2rem",
           position: "relative",

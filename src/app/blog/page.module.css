@@ -1,9 +1,6 @@
 .page {
-  padding: 9.5rem 1.5rem 5rem;
-  background:
-    radial-gradient(circle at 10% 0%, rgba(37, 99, 235, 0.1), transparent 45%),
-    radial-gradient(circle at 88% 10%, rgba(29, 78, 216, 0.08), transparent 40%),
-    var(--bg-base);
+  padding: 4rem 1.5rem 4rem;
+  background: var(--bg-base);
 }
 
 .hero {

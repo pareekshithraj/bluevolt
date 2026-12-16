@@ -2,27 +2,42 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Menu, X, ChevronDown, Activity, Box, Shield, Zap } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Menu, X, ChevronDown, Sun, Moon } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useLandingTheme } from "@/components/LandingThemeContext";
 
 export default function Navbar() {
+    const pathname = usePathname();
+    const isHome = pathname === "/";
+    const { isDark, toggleSkyMode } = useLandingTheme();
+    const homeDark = isDark;
+    const homeLight = !isDark;
     const [scrolled, setScrolled] = useState(false);
+    const [pastHero, setPastHero] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
+        const threshold = isHome ? 620 : 240;
         const handleScroll = () => {
             if (window.scrollY > 30) {
                 setScrolled(true);
             } else {
                 setScrolled(false);
             }
+            setPastHero(window.scrollY > threshold);
         };
+        handleScroll();
         window.addEventListener("scroll", handleScroll);
         return () => window.removeEventListener("scroll", handleScroll);
-    }, []);
+    }, [isHome]);
+
+    if (!pastHero) {
+        return null;
+    }
 
     const handleMouseEnter = (menu: string) => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -40,11 +55,11 @@ export default function Navbar() {
             <div className="navbar-container-inner" style={{ position: "relative" }}>
                 <Link href="/" className="navbar-logo" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
                     <Image 
-                        src="/Assets/Logos/BLUEVOLT.png" 
+                        src={homeLight ? "/Assets/Logos/BLUEVOLT-full.png" : "/Assets/Logos/BLUEVOLT-dark.png"}
                         alt="BLUEVOLT GROUPS Logo" 
                         width={220} 
                         height={48} 
-                        style={{ objectFit: "contain", height: "44px", width: "auto", borderRadius: "10px" }} 
+                        style={{ objectFit: "contain", height: "32px", width: "auto" }} 
                         priority 
                         unoptimized 
                     />
@@ -87,53 +102,29 @@ export default function Navbar() {
                                             left: "50%",
                                             transform: "translateX(-50%)",
                                             width: "600px",
-                                            background: "rgba(10, 15, 29, 0.95)",
+                                            background: homeLight ? "rgba(255, 255, 255, 0.98)" : "rgba(10, 15, 29, 0.96)",
                                             backdropFilter: "blur(20px)",
-                                            border: "1px solid rgba(255,255,255,0.1)",
+                                            border: homeLight ? "1px solid rgba(15,23,42,0.1)" : "1px solid rgba(255,255,255,0.1)",
                                             borderRadius: "16px",
-                                            padding: "32px",
-                                            boxShadow: "0 40px 80px rgba(0,0,0,0.8)",
+                                            padding: "24px",
+                                            boxShadow: homeLight ? "0 30px 60px rgba(15,23,42,0.15)" : "0 40px 80px rgba(0,0,0,0.8)",
                                             display: "grid",
                                             gridTemplateColumns: "1fr 1fr",
-                                            gap: "24px",
+                                            gap: "16px",
                                             cursor: "default"
                                         }}
                                     >
-                                        <a href="https://schools24.in" target="_blank" rel="noreferrer" style={{ display: "flex", gap: "16px", textDecoration: "none", color: "#FFF" }}>
-                                            <div style={{ width: "40px", height: "40px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                                                <Image src="/Assets/Logo Icons/SCHOOLS24.png" alt="Schools24" width={24} height={24} style={{ objectFit: "contain" }} unoptimized />
-                                            </div>
-                                            <div>
-                                                <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Schools24</div>
-                                                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: "4px" }}>Educational Administration</div>
-                                            </div>
+                                        <a href="https://schools24.in" target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderRadius: "12px", background: homeLight ? "#f8fafc" : "rgba(255,255,255,0.04)", textDecoration: "none" }}>
+                                            <img src={homeLight ? "/Assets/Logos/SCHOOLS24-full.png" : "/Assets/Logos/SCHOOLS24-dark.png"} alt="Schools24" style={{ height: "24px", width: "auto", objectFit: "contain" }} />
                                         </a>
-                                        <a href="https://hoscore.in" target="_blank" rel="noreferrer" style={{ display: "flex", gap: "16px", textDecoration: "none", color: "#FFF" }}>
-                                            <div style={{ width: "40px", height: "40px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                                                <Image src="/Assets/Logo Icons/HOSCORE.png" alt="Hoscore" width={24} height={24} style={{ objectFit: "contain" }} unoptimized />
-                                            </div>
-                                            <div>
-                                                <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Hoscore</div>
-                                                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: "4px" }}>Healthcare Telemetry</div>
-                                            </div>
+                                        <a href="https://titanquad.com" target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderRadius: "12px", background: homeLight ? "#f8fafc" : "rgba(255,255,255,0.04)", textDecoration: "none" }}>
+                                            <img src={homeLight ? "/Assets/Logos/TITANQUAD-light.png" : "/Assets/Logos/TITANQUAD.png"} alt="TitanQuad" style={{ height: "13px", width: "auto", objectFit: "contain" }} />
                                         </a>
-                                        <a href="https://adious.bluevolt.group" target="_blank" rel="noreferrer" style={{ display: "flex", gap: "16px", textDecoration: "none", color: "#FFF" }}>
-                                            <div style={{ width: "40px", height: "40px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                                                <Image src="/Assets/Logo Icons/ADIOUS.png" alt="Adious" width={24} height={24} style={{ objectFit: "contain" }} unoptimized />
-                                            </div>
-                                            <div>
-                                                <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Adious</div>
-                                                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: "4px" }}>AI Native DAW</div>
-                                            </div>
+                                        <a href="https://hoscore.in" target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderRadius: "12px", background: homeLight ? "#f8fafc" : "rgba(255,255,255,0.04)", textDecoration: "none" }}>
+                                            <img src={homeLight ? "/Assets/Logos/HOSCORE-full.png" : "/Assets/Logos/HOSCORE-dark.png"} alt="Hoscore" style={{ height: "24px", width: "auto", objectFit: "contain" }} />
                                         </a>
-                                        <a href="https://store.bluevolt.group" target="_blank" rel="noreferrer" style={{ display: "flex", gap: "16px", textDecoration: "none", color: "#FFF" }}>
-                                            <div style={{ width: "40px", height: "40px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                                                <Image src="/Assets/Logo Icons/BLUEVOLT.png" alt="Bluevolt Store" width={24} height={24} style={{ objectFit: "contain" }} unoptimized />
-                                            </div>
-                                            <div>
-                                                <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Bluevolt Store</div>
-                                                <div style={{ fontSize: "0.8rem", color: "#9CA3AF", marginTop: "4px" }}>Premium Publishing</div>
-                                            </div>
+                                        <a href="https://adious.bluevolt.group" target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderRadius: "12px", background: homeLight ? "#f8fafc" : "rgba(255,255,255,0.04)", textDecoration: "none" }}>
+                                            <img src={homeLight ? "/Assets/Logos/ADIOUS-light.svg" : "/Assets/Logos/ADIOUS.svg"} alt="Adious" style={{ height: "24px", width: "auto", objectFit: "contain" }} />
                                         </a>
                                     </motion.div>
                                 )}
@@ -146,12 +137,28 @@ export default function Navbar() {
                         <Link href="/about" className="nav-link-corporate" onClick={() => setMobileMenuOpen(false)}>
                             Company
                         </Link>
-                        <Link href="https://store.bluevolt.group" target="_blank" rel="noreferrer" className="nav-link-corporate" onClick={() => setMobileMenuOpen(false)}>
-                            Store
-                        </Link>
                     </nav>
 
-                    <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <button
+                            type="button"
+                            onClick={toggleSkyMode}
+                            aria-label={`Switch to ${homeDark ? "day" : "dusk"} mode`}
+                            style={{
+                                width: "34px",
+                                height: "34px",
+                                borderRadius: "9999px",
+                                border: homeDark ? "1px solid rgba(255,255,255,0.16)" : "1px solid rgba(15,23,42,0.12)",
+                                background: "transparent",
+                                color: homeDark ? "#e2e8f0" : "#475569",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer",
+                            }}
+                        >
+                            {homeDark ? <Sun size={15} /> : <Moon size={15} />}
+                        </button>
                         <Link href="/contact" className="btn-launch" onClick={() => setMobileMenuOpen(false)}>
                             Contact Us
                         </Link>
